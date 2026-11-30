@@ -14,10 +14,11 @@ export const participantAddressSchema = z.object({
   phone: z
     .string()
     .trim()
+    .min(1, 'Please enter your delivery phone number')
     .max(20)
     .refine(
-      (val) => val === '' || /^[+]?[0-9\s()-]{8,18}$/.test(val),
-      'Enter a valid delivery phone number or leave blank'
+      (val) => /^[+]?[0-9\s()-]{8,18}$/.test(val),
+      'Enter a valid delivery phone number'
     ),
 });
 

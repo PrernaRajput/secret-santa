@@ -13,7 +13,7 @@ interface AvatarGraphicProps {
  * Each character has unique headwear, hair silhouette, expression, and winter attire.
  * Supports the permanent rare Golden Detective Crown cosmetic from The 1% Santa Secret.
  */
-export const AvatarGraphic: React.FC<AvatarGraphicProps> = ({
+export const AvatarGraphic: React.FC<AvatarGraphicProps> = React.memo(({
   avatarId,
   size = 76,
   className = '',
@@ -408,4 +408,4 @@ export const AvatarGraphic: React.FC<AvatarGraphicProps> = ({
       )}
     </svg>
   );
-};
+});

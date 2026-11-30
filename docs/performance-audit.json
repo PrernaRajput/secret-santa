@@ -1,0 +1,221 @@
+{
+  "auditDate": "2026-11-30",
+  "methodology": {
+    "builds": "Production Vite builds. Baseline reverses the three rendering optimizations and excludes the new compression plugin, retaining existing user edits. Baseline served with express.static; optimized build served by the project production Express server.",
+    "environment": "Local headless Google Chrome, cache disabled, fresh tab per startup sample. Firebase Auth and Firestore network endpoints blocked; no live data writes.",
+    "mobileViewport": {
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1,
+      "mobileEmulation": true
+    },
+    "unthrottled": {
+      "trialsPerBuild": 3,
+      "observationWindowMs": 5500
+    },
+    "desktopWidth": {
+      "trialsPerBuild": 1,
+      "width": 1366,
+      "height": 844,
+      "mobileEmulation": true
+    },
+    "throttled": {
+      "trialsPerBuild": 1,
+      "cpuSlowdown": 4,
+      "networkLatencyMs": 150,
+      "downloadBytesPerSecond": 200000,
+      "uploadBytesPerSecond": 93750,
+      "observationWindowMs": 25000
+    },
+    "rendering": "Isolated production React fixture with counters; 20 avatar selections through flushSync, then a 3.5 second loader observation. Durations are fixture totals, not INP or React Profiler render durations.",
+    "transfers": "Sum of same-origin resource transferSize for JS, CSS and two loader images; includes browser-reported response overhead, excludes HTML, favicon and external fonts."
+  },
+  "assets": {
+    "baseline": {
+      "js": {
+        "file": "index-CwvRZAp9.js",
+        "rawBytes": 1836987,
+        "gzipBytes": 492018,
+        "brotliBytes": 399872,
+        "sha256": "7f927380600a36275aa53bd37e70019c20ccd8f191331b4cd83a03d94da9ff61"
+      },
+      "css": {
+        "file": "index-CaicXT05.css",
+        "rawBytes": 155881,
+        "gzipBytes": 20699,
+        "brotliBytes": 15795,
+        "sha256": "7ed0eab9558c12f6ec5ea4e885f4675014846a457dd0f226aacf69fbc60e9da3"
+      }
+    },
+    "optimized": {
+      "js": {
+        "file": "index-DxX1Iaju.js",
+        "rawBytes": 1837182,
+        "gzipBytes": 492191,
+        "brotliBytes": 400268,
+        "sha256": "008a73cec775fcdda2c2f9a8ce7fc9aea75452ccfbe7b352f565c131eae80403"
+      },
+      "css": {
+        "file": "index-CaicXT05.css",
+        "rawBytes": 155881,
+        "gzipBytes": 20699,
+        "brotliBytes": 15795,
+        "sha256": "7ed0eab9558c12f6ec5ea4e885f4675014846a457dd0f226aacf69fbc60e9da3"
+      }
+    },
+    "compressedArtifactsDecodeExactly": true,
+    "cssByteEquivalent": true,
+    "extraCompressedArtifactBytes": 928953
+  },
+  "startup": {
+    "unthrottled": {
+      "baseline": [
+        {
+          "fcpMs": 212,
+          "lcpMs": 212,
+          "cls": 0.00004480383500958061,
+          "longTaskDurationsMs": [],
+          "heapBytes": 9317168,
+          "localResourceTransferBytes": 3698203,
+          "resourceCount": 4
+        },
+        {
+          "fcpMs": 212,
+          "lcpMs": 212,
+          "cls": 0.00004480383500958061,
+          "longTaskDurationsMs": [],
+          "heapBytes": 9419669,
+          "localResourceTransferBytes": 3698203,
+          "resourceCount": 4
+        },
+        {
+          "fcpMs": 220,
+          "lcpMs": 220,
+          "cls": 0.00004480383500958061,
+          "longTaskDurationsMs": [],
+          "heapBytes": 9438913,
+          "localResourceTransferBytes": 3698203,
+          "resourceCount": 4
+        }
+      ],
+      "optimized": [
+        {
+          "fcpMs": 204,
+          "lcpMs": 204,
+          "cls": 0.00004480383500958061,
+          "longTaskDurationsMs": [],
+          "heapBytes": 8822120,
+          "localResourceTransferBytes": 2218225,
+          "resourceCount": 4
+        },
+        {
+          "fcpMs": 208,
+          "lcpMs": 208,
+          "cls": 0.00004480383500958061,
+          "longTaskDurationsMs": [],
+          "heapBytes": 8909669,
+          "localResourceTransferBytes": 2218225,
+          "resourceCount": 4
+        },
+        {
+          "fcpMs": 216,
+          "lcpMs": 216,
+          "cls": 0.00004480383500958061,
+          "longTaskDurationsMs": [],
+          "heapBytes": 8954517,
+          "localResourceTransferBytes": 2218225,
+          "resourceCount": 4
+        }
+      ]
+    },
+    "desktopWidth": {
+      "baseline": {
+        "fcpMs": 224,
+        "lcpMs": 224,
+        "cls": 0.000012083521429656547,
+        "longTaskDurationsMs": [],
+        "heapBytes": 9432025,
+        "localResourceTransferBytes": 3698203,
+        "resourceCount": 4
+      },
+      "optimized": {
+        "fcpMs": 208,
+        "lcpMs": 208,
+        "cls": 0.000012083521429656547,
+        "longTaskDurationsMs": [],
+        "heapBytes": 8963032,
+        "localResourceTransferBytes": 2218225,
+        "resourceCount": 4
+      }
+    },
+    "throttled": {
+      "baseline": {
+        "fcpMs": 10668,
+        "lcpMs": 11244,
+        "cls": 0.0008666741834665749,
+        "longTaskDurationsMs": [
+          89,
+          57,
+          127
+        ],
+        "heapBytes": 10353760,
+        "localResourceTransferBytes": 3698203,
+        "resourceCount": 4
+      },
+      "optimized": {
+        "fcpMs": 3264,
+        "lcpMs": 3848,
+        "cls": 0.0008691167159879607,
+        "longTaskDurationsMs": [
+          85,
+          59,
+          131
+        ],
+        "heapBytes": 10171388,
+        "localResourceTransferBytes": 2218225,
+        "resourceCount": 4
+      }
+    }
+  },
+  "rendering": {
+    "avatar": {
+      "beforeRenders": 420,
+      "afterRenders": 40,
+      "beforeSelectionTotalMs": 46.29999998211861,
+      "afterSelectionTotalMs": 32.39999997615814,
+      "all20SvgSnapshotsEqual": true
+    },
+    "loader": {
+      "before": {
+        "DesiSantaLoader": 189,
+        "SnowNodes": 5292
+      },
+      "after": {
+        "DesiSantaLoader": 189,
+        "SnowNodes": 28
+      },
+      "sampledMarkupEqual": true
+    },
+    "countdown": "Memoized date labels invalidate when their date timestamps or event timezone change. No separate duration benchmark."
+  },
+  "buildTimeSeconds": {
+    "baseline": 3.94,
+    "optimized": 7.96,
+    "note": "Single local build measurements; compression adds build CPU work."
+  },
+  "validation": {
+    "typecheck": "npm run lint passed (tsc --noEmit)",
+    "tests": "npm test passed: 29 tests across 3 files, including 9 production asset delivery cases",
+    "securityRulesLint": "eslint firestore.rules passed; rules unchanged",
+    "build": "npm run build passed; existing large-chunk and dependency annotation warnings remain",
+    "diffWhitespace": "git diff --check passed"
+  },
+  "limitations": [
+    "Synthetic local lab results, not field Core Web Vitals or physical low-end-device measurements.",
+    "Raw JavaScript increased by 195 bytes. Compression reduces transfer bytes, not decoded parsing work.",
+    "Heap snapshots depend on GC; no sustained memory reduction or leak-freedom established.",
+    "No measured INP, Lighthouse TBT, sustained main-thread CPU, physical-device FPS/dropped frames, or live API counts/latency.",
+    "No configured executable authenticated end-to-end or Firebase emulator suite was found; the rules case table is not an executable integration suite.",
+    "Production compression gains require the Express production branch or equivalent host/CDN configuration; development Vite delivery is unchanged."
+  ]
+}

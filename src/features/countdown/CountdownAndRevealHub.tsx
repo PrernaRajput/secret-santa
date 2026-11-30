@@ -186,6 +186,20 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = ({
   onOpenGoldenSecretEnvelope,
 }) => {
   const cfg = THEME_CONFIGS[theme];
+  // Event dates do not change on the one-second countdown ticks.
+  const gifteeDateLabel = useMemo(
+    () => formatReadableDate(event.gifteeRevealAt, event.timezone),
+    [event.gifteeRevealAt.getTime(), event.timezone]
+  );
+  const deadlineDateLabel = useMemo(
+    () => formatReadableDate(event.giftDeadline, event.timezone),
+    [event.giftDeadline.getTime(), event.timezone]
+  );
+  const santaDateLabel = useMemo(
+    () => formatReadableDate(event.santaIdentityRevealAt, event.timezone),
+    [event.santaIdentityRevealAt.getTime(), event.timezone]
+  );
+
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [gifteeMatch, setGifteeMatch] = useState<MatchAssignment | null>(null);
   const [santaReveal, setSantaReveal] = useState<SantaIdentityReveal | null>(null);
@@ -869,7 +883,7 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = ({
                 <div className="flex items-center justify-center gap-2 text-sm font-bold text-rose-800">
                   <Gift className="w-4 h-4" />
                   <span>
-                    Send your gift before {formatReadableDate(event.giftDeadline, event.timezone)}!
+                    Send your gift before {deadlineDateLabel}!
                   </span>
                 </div>
                 {renderTimerBlocks(giftDeadlineTimer, 'Gift Deadline')}
@@ -895,7 +909,7 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = ({
 
               <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-amber-100 border border-amber-300 text-amber-950 text-sm font-bold">
                 <Calendar className="w-4 h-4" />
-                {formatReadableDate(event.santaIdentityRevealAt, event.timezone)}
+                {santaDateLabel}
               </div>
 
               {renderTimerBlocks(santaIdentityTimer, 'Secret Santa Identity Reveal')}
@@ -1038,7 +1052,7 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = ({
                 <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-indigo-950 text-amber-200 text-xs sm:text-sm font-semibold shadow-sm">
                   <Calendar className="w-4 h-4 text-amber-300" />
                   <span>
-                    Giftee Reveal: {formatReadableDate(event.gifteeRevealAt, event.timezone)}
+                    Giftee Reveal: {gifteeDateLabel}
                   </span>
                 </div>
 
@@ -1084,7 +1098,7 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = ({
                     Send gifts before:
                   </span>
                   <span className="font-mono-tabular font-semibold">
-                    {formatReadableDate(event.giftDeadline, event.timezone)}
+                    {deadlineDateLabel}
                   </span>
                 </div>
                 <div className={`flex items-center justify-between ${cfg.mutedText}`}>
@@ -1093,7 +1107,7 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = ({
                     Secret Santa identity reveal:
                   </span>
                   <span className="font-mono-tabular font-semibold">
-                    {formatReadableDate(event.santaIdentityRevealAt, event.timezone)}
+                    {santaDateLabel}
                   </span>
                 </div>
               </div>
