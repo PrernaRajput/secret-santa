@@ -2315,6 +2315,7 @@ export async function runGroupMatchingWithExclusions(
       recipientName: recipient.name,
       recipientAvatarId: recipient.avatarId,
       recipientHobbies: recipient.hobbies,
+      ...(recipient.amazonWishlistUrl ? { recipientAmazonWishlistUrl: recipient.amazonWishlistUrl } : {}),
       recipientAddress: recipient.address,
       recipientDislikes: dislikesByKey.get(recipient.id) ?? null,
       createdAt: serverTimestamp(),

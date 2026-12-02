@@ -22,7 +22,7 @@ import {
 } from '../../types/secretSanta';
 import { THEME_CONFIGS } from '../../components/themes/ThemeConfig';
 import { AvatarGraphic } from '../../components/avatars/AvatarGraphic';
-import { formatFullAddress } from '../../utils/addressParser';
+import { formatFullAddress, wishlistUrlSchema } from '../../utils/addressParser';
 import { getGiftIdeasForHobbies } from '../../data/hobbies';
 import { playPopSound, playRevealSound } from '../../utils/sound';
 
@@ -33,6 +33,7 @@ interface ScratchRevealCardProps {
   personAvatarId: string;
   personHobbies: string[];
   personAddress?: ParticipantAddress;
+  personAmazonWishlistUrl?: string;
   budgetText?: string;
   budgetAnnouncement?: string;
   recipientDislikes?: GiftDislikesShareable | null;
@@ -49,6 +50,7 @@ export const ScratchRevealCard: React.FC<ScratchRevealCardProps> = ({
   personAvatarId,
   personHobbies,
   personAddress,
+  personAmazonWishlistUrl,
   budgetText,
   budgetAnnouncement,
   recipientDislikes,
@@ -549,6 +551,17 @@ export const ScratchRevealCard: React.FC<ScratchRevealCardProps> = ({
             </div>
 
             {/* Feature 9: Gift Budget Guide on Giftee Reveal Card */}
+            {mode === 'giftee' && personAmazonWishlistUrl && wishlistUrlSchema.safeParse(personAmazonWishlistUrl).success && (
+              <a
+                href={personAmazonWishlistUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`block rounded-2xl border p-4 text-sm font-semibold underline underline-offset-4 ${cfg.cardText}`}
+              >
+                View {personName}'s Amazon wishlist
+              </a>
+            )}
+
             {mode === 'giftee' && budgetText && (
               <div className="rounded-2xl border border-amber-300 bg-amber-50/90 p-3.5 text-left flex items-start gap-3">
                 <div className="w-9 h-9 rounded-xl bg-amber-200/80 text-amber-900 flex items-center justify-center shrink-0">

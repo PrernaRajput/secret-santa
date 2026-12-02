@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
-import { Home, Shield, Sparkles, Users, Volume2, VolumeX } from 'lucide-react';
+import {useCallback, useEffect, useState} from "react";
+import {AnimatePresence, motion} from "motion/react";
+import {Home, Shield, Sparkles, Users, Volume2, VolumeX} from "lucide-react";
 import {
   AppStep,
   GenderCategory,
@@ -8,8 +8,8 @@ import {
   ParticipantProfile,
   SecretSantaEvent,
   ThemeId,
-} from './types/secretSanta';
-import { auth, DEFAULT_EVENT_ID } from './services/firebase';
+} from "./types/secretSanta";
+import {auth, DEFAULT_EVENT_ID} from "./services/firebase";
 import {
   buildDefaultEventTemplate,
   fetchEvent,
@@ -17,41 +17,41 @@ import {
   saveParticipantProfile,
   subscribeToEvent,
   validateAndClaimInvitation,
-} from './services/secretSantaService';
-import { generateSecureTokenHex, sha256Hex } from './utils/crypto';
-import { playPopSound, setSoundMuted } from './utils/sound';
-import { ErrorBoundary } from './components/common/ErrorBoundary';
-import { DesiSantaLoader } from './components/loading/DesiSantaLoader';
-import { ThemeBackdrop } from './components/themes/ThemeBackdrop';
-import { ThemeCarousel } from './components/themes/ThemeCarousel';
-import { InvitationScreen } from './features/invitation/InvitationScreen';
-import { StartScreen } from './features/start/StartScreen';
-import { JoinQuestionScreen } from './features/participation/JoinQuestionScreen';
-import { AvatarScreen } from './features/avatars/AvatarScreen';
-import { DetailsScreen } from './features/onboarding/DetailsScreen';
-import { CountdownAndRevealHub } from './features/countdown/CountdownAndRevealHub';
-import { AdminDashboard } from './features/admin/AdminDashboard';
-import { GoldenWorldOverlay } from './components/secret/GoldenWorldOverlay';
+} from "./services/secretSantaService";
+import {generateSecureTokenHex, sha256Hex} from "./utils/crypto";
+import {playPopSound, setSoundMuted} from "./utils/sound";
+import {ErrorBoundary} from "./components/common/ErrorBoundary";
+import {DesiSantaLoader} from "./components/loading/DesiSantaLoader";
+import {ThemeBackdrop} from "./components/themes/ThemeBackdrop";
+import {ThemeCarousel} from "./components/themes/ThemeCarousel";
+import {InvitationScreen} from "./features/invitation/InvitationScreen";
+import {StartScreen} from "./features/start/StartScreen";
+import {JoinQuestionScreen} from "./features/participation/JoinQuestionScreen";
+import {AvatarScreen} from "./features/avatars/AvatarScreen";
+import {DetailsScreen} from "./features/onboarding/DetailsScreen";
+import {CountdownAndRevealHub} from "./features/countdown/CountdownAndRevealHub";
+import {AdminDashboard} from "./features/admin/AdminDashboard";
+import {GoldenWorldOverlay} from "./components/secret/GoldenWorldOverlay";
 import {
   openGoldenSecretEnvelope,
   readSandboxGoldenCrown,
-} from './services/workshopService';
-import { WORKSHOP_DATA_RESET_EVENT } from './services/adminTestingResetService';
-import { ParticipantGroupSummary } from './types/rbac';
-import { parseIncomingInviteLocation } from './utils/rbacLogic';
+} from "./services/workshopService";
+import {WORKSHOP_DATA_RESET_EVENT} from "./services/adminTestingResetService";
+import {ParticipantGroupSummary} from "./types/rbac";
+import {parseIncomingInviteLocation} from "./utils/rbacLogic";
 import {
   fetchSantaGroup,
   readSavedParticipantGroups,
   resolveGroupInviteLink,
   saveParticipantGroupSession,
   upsertGroupMembership,
-} from './services/rbacService';
-import { MyChristmasGroupsModal } from './features/groups/MyChristmasGroupsModal';
+} from "./services/rbacService";
+import {MyChristmasGroupsModal} from "./features/groups/MyChristmasGroupsModal";
 
-const THEME_PREF_KEY = 'ss_theme_pref_v1';
-const ACTIVE_GROUP_STORE = 'ss_active_group_id_v2';
-const SESSION_KEY_STORE = 'ss_participant_session_key_v1';
-const SESSION_DRAFT_STORE = 'ss_participant_draft_v1';
+const THEME_PREF_KEY = "ss_theme_pref_v1";
+const ACTIVE_GROUP_STORE = "ss_active_group_id_v2";
+const SESSION_KEY_STORE = "ss_participant_session_key_v1";
+const SESSION_DRAFT_STORE = "ss_participant_draft_v1";
 
 function groupSessionKeyStore(groupId: string): string {
   return groupId === DEFAULT_EVENT_ID
@@ -76,25 +76,25 @@ function readInitialActiveGroupId(): string {
 }
 
 const EMPTY_ADDRESS: ParticipantAddress = {
-  line1: '',
-  line2: '',
-  landmark: '',
-  city: '',
-  state: '',
-  postalCode: '',
-  phone: '',
+  line1: "",
+  line2: "",
+  landmark: "",
+  city: "",
+  state: "",
+  postalCode: "",
+  phone: "",
 };
 
 function readInitialTheme(): ThemeId {
   try {
     const saved = window.localStorage.getItem(THEME_PREF_KEY);
-    if (saved === 'santa' || saved === 'chocolate' || saved === 'funny') {
+    if (saved === "santa" || saved === "chocolate" || saved === "funny") {
       return saved;
     }
   } catch {
     // ignore storage errors
   }
-  return 'santa';
+  return "santa";
 }
 
 export default function App() {
@@ -102,28 +102,36 @@ export default function App() {
   const [theme, setTheme] = useState<ThemeId>(readInitialTheme);
   const [muted, setMuted] = useState(false);
   const [muteToggleTick, setMuteToggleTick] = useState(0);
-  const [step, setStep] = useState<AppStep>('invitation');
-  const [hubTab, setHubTab] = useState<'home' | 'workshop'>('home');
+  const [step, setStep] = useState<AppStep>("invitation");
+  const [hubTab, setHubTab] = useState<"home" | "workshop">("home");
   const [showAdmin, setShowAdmin] = useState(false);
   const [showMyGroups, setShowMyGroups] = useState(false);
-  const [activeGroupId, setActiveGroupId] = useState<string>(readInitialActiveGroupId);
-  const [savedGroups, setSavedGroups] = useState<ParticipantGroupSummary[]>(readSavedParticipantGroups);
+  const [activeGroupId, setActiveGroupId] = useState<string>(
+    readInitialActiveGroupId,
+  );
+  const [savedGroups, setSavedGroups] = useState<ParticipantGroupSummary[]>(
+    readSavedParticipantGroups,
+  );
 
   // Live Firestore event state (falls back cleanly to default template before admin initializes)
-  const [event, setEvent] = useState<SecretSantaEvent>(buildDefaultEventTemplate);
+  const [event, setEvent] = useState<SecretSantaEvent>(
+    buildDefaultEventTemplate,
+  );
   const [isLiveFirestoreEvent, setIsLiveFirestoreEvent] = useState(false);
 
   // Personal invitation / capability session state (never stored in localStorage!)
-  const [participantKey, setParticipantKey] = useState<string>('');
-  const [invitationHash, setInvitationHash] = useState<string>('');
+  const [participantKey, setParticipantKey] = useState<string>("");
+  const [invitationHash, setInvitationHash] = useState<string>("");
   const [inviteLabel, setInviteLabel] = useState<string | undefined>(undefined);
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [hasPersonalToken, setHasPersonalToken] = useState(false);
 
   // Participant profile state
-  const [selectedAvatarId, setSelectedAvatarId] = useState('santa-hat-girl');
-  const [genderFilter, setGenderFilter] = useState<GenderCategory>('all');
-  const [participant, setParticipant] = useState<ParticipantProfile | null>(null);
+  const [selectedAvatarId, setSelectedAvatarId] = useState("santa-hat-girl");
+  const [genderFilter, setGenderFilter] = useState<GenderCategory>("all");
+  const [participant, setParticipant] = useState<ParticipantProfile | null>(
+    null,
+  );
   const [savingProfile, setSavingProfile] = useState(false);
   const [justJoinedCelebration, setJustJoinedCelebration] = useState(false);
   const [goldenWorldActive, setGoldenWorldActive] = useState(false);
@@ -143,6 +151,7 @@ export default function App() {
           name: participant.name,
           address: participant.address,
           hobbies: participant.hobbies,
+          amazonWishlistUrl: participant.amazonWishlistUrl,
           avatarId: participant.avatarId,
           genderPreference: participant.genderPreference,
           selectedTheme: nextTheme,
@@ -152,7 +161,13 @@ export default function App() {
         });
       }
     },
-    [event.id, invitationHash, isLiveFirestoreEvent, participant, participantKey]
+    [
+      event.id,
+      invitationHash,
+      isLiveFirestoreEvent,
+      participant,
+      participantKey,
+    ],
   );
 
   const toggleMute = () => {
@@ -177,7 +192,7 @@ export default function App() {
         setEvent(liveEvent);
         setIsLiveFirestoreEvent(true);
       } else {
-        setEvent({ ...buildDefaultEventTemplate(), id: activeGroupId });
+        setEvent({...buildDefaultEventTemplate(), id: activeGroupId});
         setIsLiveFirestoreEvent(false);
       }
     });
@@ -209,16 +224,20 @@ export default function App() {
           setGenderFilter(remoteProfile.genderPreference);
           setTheme(remoteProfile.selectedTheme);
           setInvitationHash(remoteProfile.invitationHash);
-          setStep(remoteProfile.hasJoined ? 'hub' : 'start');
+          setStep(remoteProfile.hasJoined ? "hub" : "start");
           return;
         }
         const draftRaw = window.sessionStorage.getItem(draftStore);
         if (draftRaw) {
           const parsedDraft = JSON.parse(draftRaw) as ParticipantProfile;
-          if (parsedDraft && parsedDraft.hasJoined && parsedDraft.eventId === targetGroupId) {
+          if (
+            parsedDraft &&
+            parsedDraft.hasJoined &&
+            parsedDraft.eventId === targetGroupId
+          ) {
             setParticipant(parsedDraft);
             setSelectedAvatarId(parsedDraft.avatarId);
-            setStep('hub');
+            setStep("hub");
             return;
           }
         }
@@ -230,11 +249,11 @@ export default function App() {
     // Fresh capability key for this group (never reuses another participant's identity)
     const freshKey = await sha256Hex(generateSecureTokenHex(32));
     setParticipantKey(freshKey);
-    setInvitationHash('');
+    setInvitationHash("");
     setParticipant(null);
     setInviteLabel(undefined);
     setHasPersonalToken(false);
-    setStep('invitation');
+    setStep("invitation");
     try {
       window.sessionStorage.setItem(keyStore, freshKey);
     } catch {
@@ -245,13 +264,16 @@ export default function App() {
   // Re-sync Golden Detective Crown cosmetic state if Admin resets guesses during pre-publish testing
   useEffect(() => {
     const onWorkshopReset = (evt: Event) => {
-      const detail = (evt as CustomEvent<{ targets?: string[] }>).detail;
-      if (!detail?.targets?.includes('guesses')) return;
+      const detail = (evt as CustomEvent<{targets?: string[]}>).detail;
+      if (!detail?.targets?.includes("guesses")) return;
       setParticipant((prev) => {
         if (!prev) return prev;
-        const next = { ...prev, hasGoldenDetectiveCrown: false };
+        const next = {...prev, hasGoldenDetectiveCrown: false};
         try {
-          window.sessionStorage.setItem(SESSION_DRAFT_STORE, JSON.stringify(next));
+          window.sessionStorage.setItem(
+            SESSION_DRAFT_STORE,
+            JSON.stringify(next),
+          );
         } catch {
           // ignore
         }
@@ -259,14 +281,17 @@ export default function App() {
       });
     };
     window.addEventListener(WORKSHOP_DATA_RESET_EVENT, onWorkshopReset);
-    return () => window.removeEventListener(WORKSHOP_DATA_RESET_EVENT, onWorkshopReset);
+    return () =>
+      window.removeEventListener(WORKSHOP_DATA_RESET_EVENT, onWorkshopReset);
   }, []);
 
   // Hydrate event-scoped sandbox crown for preview/sandbox sessions
   useEffect(() => {
     if (!participant || participant.hasGoldenDetectiveCrown) return;
     if (readSandboxGoldenCrown(event.id, participant.id)) {
-      setParticipant((prev) => (prev ? { ...prev, hasGoldenDetectiveCrown: true } : prev));
+      setParticipant((prev) =>
+        prev ? {...prev, hasGoldenDetectiveCrown: true} : prev,
+      );
     }
   }, [event.id, participant]);
 
@@ -275,9 +300,12 @@ export default function App() {
     setGoldenWorldActive(true);
     setParticipant((prev) => {
       if (!prev) return prev;
-      const next: ParticipantProfile = { ...prev, hasGoldenDetectiveCrown: true };
+      const next: ParticipantProfile = {...prev, hasGoldenDetectiveCrown: true};
       try {
-        window.sessionStorage.setItem(SESSION_DRAFT_STORE, JSON.stringify(next));
+        window.sessionStorage.setItem(
+          SESSION_DRAFT_STORE,
+          JSON.stringify(next),
+        );
       } catch {
         // ignore
       }
@@ -297,14 +325,14 @@ export default function App() {
   const handleParsedInvite = useCallback(
     async (
       parsed:
-        | { kind: 'personal'; token: string }
-        | { kind: 'group'; slug: string; code: string }
+        | {kind: "personal"; token: string}
+        | {kind: "group"; slug: string; code: string},
     ) => {
-      if (parsed.kind === 'group') {
+      if (parsed.kind === "group") {
         const res = await resolveGroupInviteLink(parsed.slug, parsed.code);
         if (!res.ok) {
           setInviteError(res.reason);
-          setStep('invitation');
+          setStep("invitation");
           return;
         }
         setTheme(res.group.theme);
@@ -318,25 +346,31 @@ export default function App() {
         const keyStore = groupSessionKeyStore(res.group.id);
         const existingKey = window.sessionStorage.getItem(keyStore);
         if (existingKey && /^[a-f0-9]{64}$/.test(existingKey)) {
-          const existingProfile = await fetchParticipantProfile(existingKey).catch(() => null);
-          if (existingProfile && existingProfile.eventId === res.group.id && existingProfile.hasJoined) {
+          const existingProfile = await fetchParticipantProfile(
+            existingKey,
+          ).catch(() => null);
+          if (
+            existingProfile &&
+            existingProfile.eventId === res.group.id &&
+            existingProfile.hasJoined
+          ) {
             setParticipantKey(existingKey);
             setParticipant(existingProfile);
             setSelectedAvatarId(existingProfile.avatarId);
-            setStep('hub');
+            setStep("hub");
             return;
           }
         }
         const freshKey = await sha256Hex(generateSecureTokenHex(32));
         setParticipantKey(freshKey);
         setParticipant(null);
-        setInvitationHash('');
+        setInvitationHash("");
         try {
           window.sessionStorage.setItem(keyStore, freshKey);
         } catch {
           // ignore
         }
-        setStep('invitation');
+        setStep("invitation");
         return;
       }
 
@@ -352,13 +386,18 @@ export default function App() {
           setInviteLabel(claim.label);
           setInviteError(null);
           try {
-            window.sessionStorage.setItem(groupSessionKeyStore(targetGroupId), claim.participantKey);
+            window.sessionStorage.setItem(
+              groupSessionKeyStore(targetGroupId),
+              claim.participantKey,
+            );
           } catch {
             // ignore
           }
           if (claim.isRecovery) {
             try {
-              const restored = await fetchParticipantProfile(claim.participantKey);
+              const restored = await fetchParticipantProfile(
+                claim.participantKey,
+              );
               if (restored) {
                 setParticipant(restored);
                 setSelectedAvatarId(restored.avatarId);
@@ -368,7 +407,7 @@ export default function App() {
                 try {
                   window.sessionStorage.setItem(
                     groupDraftStore(targetGroupId),
-                    JSON.stringify(restored)
+                    JSON.stringify(restored),
                   );
                 } catch {
                   // ignore
@@ -381,19 +420,24 @@ export default function App() {
                 const updatedSaved = saveParticipantGroupSession({
                   groupId: targetGroupId,
                   slug: restoredGroup?.slug || targetGroupId,
-                  name: restoredGroup?.name || restoredEvent?.name || 'Secret Santa',
+                  name:
+                    restoredGroup?.name ||
+                    restoredEvent?.name ||
+                    "Secret Santa",
                   theme: restoredGroup?.theme || restored.selectedTheme,
                   status:
                     restoredGroup?.status ||
                     (restoredEvent?.isMatched
-                      ? 'MATCHED'
+                      ? "MATCHED"
                       : restoredEvent?.registrationOpen === false
-                        ? 'REGISTRATION_CLOSED'
-                        : 'REGISTRATION_OPEN'),
+                        ? "REGISTRATION_CLOSED"
+                        : "REGISTRATION_OPEN"),
                   participantKey: restored.id,
                   participantName: restored.name,
                   avatarId: restored.avatarId,
-                  isMatched: Boolean(restoredGroup?.isMatched ?? restoredEvent?.isMatched),
+                  isMatched: Boolean(
+                    restoredGroup?.isMatched ?? restoredEvent?.isMatched,
+                  ),
                   recipientRevealAt:
                     restoredGroup?.recipientRevealAt ||
                     restoredEvent?.gifteeRevealAt ||
@@ -406,33 +450,35 @@ export default function App() {
                 });
                 setSavedGroups(updatedSaved);
                 if (restored.hasJoined) {
-                  setStep('hub');
+                  setStep("hub");
                 }
               } else {
                 setHasPersonalToken(false);
                 setInviteError(
-                  'We found your recovery link, but your participant profile could not be loaded. Please contact your organizer.'
+                  "We found your recovery link, but your participant profile could not be loaded. Please contact your organizer.",
                 );
               }
             } catch {
               setHasPersonalToken(false);
               setInviteError(
-                'Could not restore your profile from this recovery link. Please try refreshing or contact your organizer.'
+                "Could not restore your profile from this recovery link. Please try refreshing or contact your organizer.",
               );
             }
           }
         } else {
           setHasPersonalToken(false);
-          setInviteError(claim.reason || 'Could not validate your invitation link.');
+          setInviteError(
+            claim.reason || "Could not validate your invitation link.",
+          );
         }
       } catch {
         setHasPersonalToken(false);
         setInviteError(
-          'Could not verify this invitation or recovery link right now. Please check your connection or request a fresh recovery link below.'
+          "Could not verify this invitation or recovery link right now. Please check your connection or request a fresh recovery link below.",
         );
       }
     },
-    []
+    [],
   );
 
   // Process URL /g/{slug}/invite?code=..., /join?token=..., /?token=... OR restore active browser-tab session
@@ -440,11 +486,14 @@ export default function App() {
     let mounted = true;
 
     async function bootstrapSession() {
-      const parsed = parseIncomingInviteLocation(window.location.pathname, window.location.search);
+      const parsed = parseIncomingInviteLocation(
+        window.location.pathname,
+        window.location.search,
+      );
 
-      if (parsed.kind !== 'none') {
+      if (parsed.kind !== "none") {
         // Strip raw invite token/code immediately from browser address bar
-        window.history.replaceState({}, document.title, '/');
+        window.history.replaceState({}, document.title, "/");
         await handleParsedInvite(parsed);
         return;
       }
@@ -465,7 +514,7 @@ export default function App() {
             setTheme(remoteProfile.selectedTheme);
             setInvitationHash(remoteProfile.invitationHash);
             if (remoteProfile.hasJoined) {
-              setStep('hub');
+              setStep("hub");
             }
             return;
           }
@@ -476,7 +525,7 @@ export default function App() {
             if (parsedDraft && parsedDraft.hasJoined) {
               setParticipant(parsedDraft);
               setSelectedAvatarId(parsedDraft.avatarId);
-              setStep('hub');
+              setStep("hub");
               return;
             }
           }
@@ -505,17 +554,19 @@ export default function App() {
 
   const handleRedeemManualToken = async (rawToken: string) => {
     setInviteError(null);
-    await handleParsedInvite({ kind: 'personal', token: rawToken });
+    await handleParsedInvite({kind: "personal", token: rawToken});
   };
 
   const handleSaveDetails = async (formData: {
     name: string;
     address: ParticipantAddress;
     hobbies: string[];
+    amazonWishlistUrl?: string;
   }) => {
     setSavingProfile(true);
     try {
-      const key = participantKey || (await sha256Hex(generateSecureTokenHex(32)));
+      const key =
+        participantKey || (await sha256Hex(generateSecureTokenHex(32)));
       const keyStore = groupSessionKeyStore(event.id);
       const draftStore = groupDraftStore(event.id);
       if (!participantKey) {
@@ -534,6 +585,7 @@ export default function App() {
         name: formData.name,
         address: formData.address,
         hobbies: formData.hobbies,
+        amazonWishlistUrl: formData.amazonWishlistUrl || "",
         avatarId: selectedAvatarId,
         genderPreference: genderFilter,
         selectedTheme: theme,
@@ -547,12 +599,17 @@ export default function App() {
           name: nextProfile.name,
           address: nextProfile.address,
           hobbies: nextProfile.hobbies,
+          amazonWishlistUrl: nextProfile.amazonWishlistUrl,
           avatarId: nextProfile.avatarId,
           genderPreference: nextProfile.genderPreference,
           selectedTheme: nextProfile.selectedTheme,
           hasJoined: true,
         });
-        await upsertGroupMembership(event.id, nextProfile, auth.currentUser?.uid || '');
+        await upsertGroupMembership(
+          event.id,
+          nextProfile,
+          auth.currentUser?.uid || "",
+        );
       }
 
       try {
@@ -571,10 +628,10 @@ export default function App() {
         status:
           remoteGrp?.status ||
           (event.isMatched
-            ? 'MATCHED'
+            ? "MATCHED"
             : event.registrationOpen
-              ? 'REGISTRATION_OPEN'
-              : 'REGISTRATION_CLOSED'),
+              ? "REGISTRATION_OPEN"
+              : "REGISTRATION_CLOSED"),
         participantKey: key,
         participantName: nextProfile.name,
         avatarId: nextProfile.avatarId,
@@ -587,7 +644,7 @@ export default function App() {
 
       setParticipant(nextProfile);
       setJustJoinedCelebration(true);
-      setStep('hub');
+      setStep("hub");
     } finally {
       setSavingProfile(false);
     }
@@ -603,7 +660,7 @@ export default function App() {
       </AnimatePresence>
 
       {/* Step 0: Dedicated Dark Invitation Envelope Screen */}
-      {step === 'invitation' ? (
+      {step === "invitation" ? (
         <InvitationScreen
           eventId={event.id}
           eventName={event.name}
@@ -611,90 +668,91 @@ export default function App() {
           inviteLabel={inviteLabel}
           inviteError={inviteError}
           hasPersonalToken={hasPersonalToken}
-          onUnwrapComplete={() => setStep('start')}
+          onUnwrapComplete={() => setStep("start")}
           onRedeemManualToken={handleRedeemManualToken}
           onOpenAdmin={() => setShowAdmin(true)}
         />
       ) : (
         /* Full 3-Theme Animated Secret Santa World (briefly gilded during The 1% Santa Secret) */
         <div
-          className={`relative min-h-screen w-full flex flex-col transition-[filter] duration-700 ${
-            goldenWorldActive ? 'sepia-[0.55] saturate-150 brightness-105' : ''
+          data-contained-scroll={step === "details" || step === "hub" ? "true" : undefined}
+          className={`relative ${step === "details" || step === "hub" ? "h-dvh overflow-hidden" : "min-h-screen"} w-full flex flex-col transition-[filter] duration-700 ${
+            goldenWorldActive ? "sepia-[0.55] saturate-150 brightness-105" : ""
           }`}
         >
           <ThemeBackdrop theme={theme} />
 
           {/* Clean Top Bar (3-zone layout) */}
           <header
-            className={`relative z-20 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-4 pb-2 flex items-center justify-between gap-4 transition-colors duration-500 ${
-              goldenWorldActive ? 'text-amber-100' : ''
+            className={`relative z-20 shrink-0 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-4 pb-2 flex items-center justify-between gap-4 transition-colors duration-500 ${
+              goldenWorldActive ? "text-amber-100" : ""
             }`}
           >
             <button
-              type="button"
+              type='button'
               onClick={() => {
                 if (participant?.hasJoined) {
-                  setStep('hub');
-                  setHubTab('home');
+                  setStep("hub");
+                  setHubTab("home");
                 } else {
-                  setStep('start');
+                  setStep("start");
                 }
               }}
-              className="font-display text-lg sm:text-xl font-bold text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.6)] whitespace-nowrap shrink-0 cursor-pointer"
+              className='font-display text-lg sm:text-xl font-bold text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.6)] whitespace-nowrap shrink-0 cursor-pointer'
             >
               Secret Santa 🎅
             </button>
 
             {/* Primary Navigation: Home / Workshop tabs once joined; Onboarding Breadcrumb before joining */}
-            {step === 'hub' && participant ? (
+            {step === "hub" && participant ? (
               <nav
-                aria-label="Primary Views"
-                className="hidden sm:flex items-center p-1 rounded-full bg-black/35 backdrop-blur-md border border-white/20 shadow-md"
+                aria-label='Primary Views'
+                className='hidden sm:flex items-center p-1 rounded-full bg-black/35 backdrop-blur-md border border-white/20 shadow-md'
               >
                 <button
-                  type="button"
+                  type='button'
                   onClick={() => {
                     playPopSound();
-                    setHubTab('home');
+                    setHubTab("home");
                   }}
-                  aria-current={hubTab === 'home' ? 'page' : undefined}
+                  aria-current={hubTab === "home" ? "page" : undefined}
                   className={`min-h-[36px] px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
-                    hubTab === 'home'
-                      ? 'bg-white text-slate-900 shadow-sm'
-                      : 'text-white/85 hover:text-white hover:bg-white/10'
+                    hubTab === "home"
+                      ? "bg-white text-slate-900 shadow-sm"
+                      : "text-white/85 hover:text-white hover:bg-white/10"
                   }`}
                 >
-                  <Home className="w-3.5 h-3.5" />
+                  <Home className='w-3.5 h-3.5' />
                   Home
                 </button>
                 <button
-                  type="button"
+                  type='button'
                   onClick={() => {
                     playPopSound();
-                    setHubTab('workshop');
+                    setHubTab("workshop");
                   }}
-                  aria-current={hubTab === 'workshop' ? 'page' : undefined}
+                  aria-current={hubTab === "workshop" ? "page" : undefined}
                   className={`min-h-[36px] px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
-                    hubTab === 'workshop'
-                      ? 'bg-white text-slate-900 shadow-sm'
-                      : 'text-white/85 hover:text-white hover:bg-white/10'
+                    hubTab === "workshop"
+                      ? "bg-white text-slate-900 shadow-sm"
+                      : "text-white/85 hover:text-white hover:bg-white/10"
                   }`}
                 >
-                  <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                  <Sparkles className='w-3.5 h-3.5 text-amber-500' />
                   Workshop
                 </button>
               </nav>
             ) : (
               <nav
-                aria-label="Progress"
-                className="hidden sm:flex items-center gap-4 text-xs font-semibold text-white/85"
+                aria-label='Progress'
+                className='hidden sm:flex items-center gap-4 text-xs font-semibold text-white/85'
               >
                 {[
-                  { id: 'start', label: 'Start' },
-                  { id: 'join', label: 'Join' },
-                  { id: 'avatar', label: 'Avatar' },
-                  { id: 'details', label: 'Details' },
-                  { id: 'hub', label: 'Reveal' },
+                  {id: "start", label: "Start"},
+                  {id: "join", label: "Join"},
+                  {id: "avatar", label: "Avatar"},
+                  {id: "details", label: "Details"},
+                  {id: "hub", label: "Reveal"},
                 ].map((item) => {
                   const active = step === item.id;
                   return (
@@ -702,8 +760,8 @@ export default function App() {
                       key={item.id}
                       className={`whitespace-nowrap transition-opacity ${
                         active
-                          ? 'text-amber-200 underline underline-offset-4 decoration-2'
-                          : 'opacity-70'
+                          ? "text-amber-200 underline underline-offset-4 decoration-2"
+                          : "opacity-70"
                       }`}
                     >
                       {item.label}
@@ -713,32 +771,34 @@ export default function App() {
               </nav>
             )}
 
-            <div className="flex items-center gap-2 shrink-0">
-              <div className="relative flex items-center justify-center">
+            <div className='flex items-center gap-2 shrink-0'>
+              <div className='relative flex items-center justify-center'>
                 <AnimatePresence>
                   {muteToggleTick > 0 && (
                     <motion.span
                       key={`mute-ripple-${muteToggleTick}`}
-                      aria-hidden="true"
-                      initial={{ scale: 0.75, opacity: 0.75 }}
-                      animate={{ scale: 2.1, opacity: 0 }}
-                      exit={{ opacity: 0 }}
-                      transition={{ duration: 0.55, ease: 'easeOut' }}
+                      aria-hidden='true'
+                      initial={{scale: 0.75, opacity: 0.75}}
+                      animate={{scale: 2.1, opacity: 0}}
+                      exit={{opacity: 0}}
+                      transition={{duration: 0.55, ease: "easeOut"}}
                       className={`pointer-events-none absolute inset-0 rounded-full border-2 ${
                         muted
-                          ? 'border-rose-300/90 bg-rose-400/20'
-                          : 'border-amber-200/90 bg-amber-300/20'
+                          ? "border-rose-300/90 bg-rose-400/20"
+                          : "border-amber-200/90 bg-amber-300/20"
                       }`}
                     />
                   )}
                 </AnimatePresence>
 
                 <motion.button
-                  type="button"
+                  type='button'
                   onClick={toggleMute}
-                  aria-label={muted ? 'Unmute festive sounds' : 'Mute festive sounds'}
+                  aria-label={
+                    muted ? "Unmute festive sounds" : "Mute festive sounds"
+                  }
                   aria-pressed={muted}
-                  whileTap={{ scale: 0.9 }}
+                  whileTap={{scale: 0.9}}
                   animate={
                     muteToggleTick > 0
                       ? {
@@ -747,86 +807,90 @@ export default function App() {
                         }
                       : undefined
                   }
-                  transition={{ duration: 0.42, ease: 'easeOut' }}
+                  transition={{duration: 0.42, ease: "easeOut"}}
                   key={`mute-btn-${muteToggleTick}`}
                   className={`relative z-10 w-10 h-10 rounded-full backdrop-blur-md border text-white flex items-center justify-center transition-colors cursor-pointer ${
                     muted
-                      ? 'bg-rose-950/60 hover:bg-rose-900/70 border-rose-300/45 text-rose-100'
-                      : 'bg-black/35 hover:bg-black/50 border-white/25 text-white'
+                      ? "bg-rose-950/60 hover:bg-rose-900/70 border-rose-300/45 text-rose-100"
+                      : "bg-black/35 hover:bg-black/50 border-white/25 text-white"
                   }`}
                 >
-                  {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+                  {muted ? (
+                    <VolumeX className='w-4 h-4' />
+                  ) : (
+                    <Volume2 className='w-4 h-4' />
+                  )}
                 </motion.button>
               </div>
 
               <button
-                type="button"
+                type='button'
                 onClick={() => {
                   playPopSound();
                   setShowMyGroups(true);
                 }}
-                className="min-h-[40px] px-3.5 py-1.5 rounded-full bg-black/35 hover:bg-black/50 backdrop-blur-md border border-white/20 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                className='min-h-[40px] px-3.5 py-1.5 rounded-full bg-black/35 hover:bg-black/50 backdrop-blur-md border border-white/20 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap'
               >
-                <Users className="w-3.5 h-3.5 text-emerald-300" />
-                <span className="hidden sm:inline">My Groups</span>
+                <Users className='w-3.5 h-3.5 text-emerald-300' />
+                <span className='hidden sm:inline'>My Groups</span>
                 {savedGroups.length > 0 && (
-                  <span className="font-mono-tabular text-[11px] bg-white/20 px-1.5 py-0.5 rounded-full">
+                  <span className='font-mono-tabular text-[11px] bg-white/20 px-1.5 py-0.5 rounded-full'>
                     {savedGroups.length}
                   </span>
                 )}
               </button>
 
               <button
-                type="button"
+                type='button'
                 onClick={() => setShowAdmin(true)}
-                className="min-h-[40px] px-3.5 py-1.5 rounded-full bg-black/35 hover:bg-black/50 backdrop-blur-md border border-white/20 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                className='min-h-[40px] px-3.5 py-1.5 rounded-full bg-black/35 hover:bg-black/50 backdrop-blur-md border border-white/20 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap'
               >
-                <Shield className="w-3.5 h-3.5 text-amber-300" />
+                <Shield className='w-3.5 h-3.5 text-amber-300' />
                 Console
               </button>
             </div>
           </header>
 
           {/* Mobile Primary Tab Switcher (Home / Workshop) */}
-          {step === 'hub' && participant && (
-            <div className="relative z-20 sm:hidden w-full max-w-md mx-auto px-4 pt-1 pb-2">
+          {step === "hub" && participant && (
+            <div className='relative z-20 shrink-0 sm:hidden w-full max-w-md mx-auto px-4 pt-1 pb-2'>
               <div
-                role="tablist"
-                aria-label="Primary Views"
-                className="grid grid-cols-2 p-1 rounded-full bg-black/35 backdrop-blur-md border border-white/20 shadow-md"
+                role='tablist'
+                aria-label='Primary Views'
+                className='grid grid-cols-2 p-1 rounded-full bg-black/35 backdrop-blur-md border border-white/20 shadow-md'
               >
                 <button
-                  type="button"
-                  role="tab"
-                  aria-selected={hubTab === 'home'}
+                  type='button'
+                  role='tab'
+                  aria-selected={hubTab === "home"}
                   onClick={() => {
                     playPopSound();
-                    setHubTab('home');
+                    setHubTab("home");
                   }}
                   className={`min-h-[38px] px-3 py-1.5 rounded-full text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                    hubTab === 'home'
-                      ? 'bg-white text-slate-900 shadow-sm'
-                      : 'text-white/85 hover:text-white'
+                    hubTab === "home"
+                      ? "bg-white text-slate-900 shadow-sm"
+                      : "text-white/85 hover:text-white"
                   }`}
                 >
-                  <Home className="w-3.5 h-3.5" />
+                  <Home className='w-3.5 h-3.5' />
                   Home
                 </button>
                 <button
-                  type="button"
-                  role="tab"
-                  aria-selected={hubTab === 'workshop'}
+                  type='button'
+                  role='tab'
+                  aria-selected={hubTab === "workshop"}
                   onClick={() => {
                     playPopSound();
-                    setHubTab('workshop');
+                    setHubTab("workshop");
                   }}
                   className={`min-h-[38px] px-3 py-1.5 rounded-full text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                    hubTab === 'workshop'
-                      ? 'bg-white text-slate-900 shadow-sm'
-                      : 'text-white/85 hover:text-white'
+                    hubTab === "workshop"
+                      ? "bg-white text-slate-900 shadow-sm"
+                      : "text-white/85 hover:text-white"
                   }`}
                 >
-                  <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                  <Sparkles className='w-3.5 h-3.5 text-amber-500' />
                   Workshop
                 </button>
               </div>
@@ -835,57 +899,60 @@ export default function App() {
 
           {/* Main Interactive Screen Canvas (generous bottom padding so floating carousel never overlaps inputs) */}
           <main
-            className={`relative z-10 flex-1 w-full px-4 sm:px-6 pt-2 pb-36 flex flex-col ${
-              step === 'hub' ? 'justify-start' : 'justify-center'
+            className={`relative z-10 flex-1 min-h-0 w-full px-4 sm:px-6 pt-2 pb-36 flex flex-col ${
+              step === "hub" ? "justify-start" : "justify-center"
             }`}
           >
-            <AnimatePresence mode="wait">
-              {step === 'start' && (
+            <AnimatePresence mode='wait'>
+              {step === "start" && (
                 <StartScreen
-                  key="start"
+                  key='start'
                   theme={theme}
                   eventName={event.name}
-                  onStart={() => setStep('join')}
+                  onStart={() => setStep("join")}
                 />
               )}
 
-              {step === 'join' && (
+              {step === "join" && (
                 <JoinQuestionScreen
-                  key="join"
+                  key='join'
                   theme={theme}
-                  onJoinYes={() => setStep('avatar')}
-                  onLeave={() => setStep('invitation')}
+                  onJoinYes={() => setStep("avatar")}
+                  onLeave={() => setStep("invitation")}
                 />
               )}
 
-              {step === 'avatar' && (
+              {step === "avatar" && (
                 <AvatarScreen
-                  key="avatar"
+                  key='avatar'
                   theme={theme}
                   selectedAvatarId={selectedAvatarId}
                   genderFilter={genderFilter}
                   hasGoldenCrown={Boolean(participant?.hasGoldenDetectiveCrown)}
                   onSelectAvatar={setSelectedAvatarId}
                   onChangeGenderFilter={setGenderFilter}
-                  onContinue={() => setStep('details')}
+                  onContinue={() => setStep("details")}
                 />
               )}
 
-              {step === 'details' && (
+              {step === "details" && (
                 <DetailsScreen
-                  key="details"
+                  key='details'
                   theme={theme}
-                  initialName={participant?.name || inviteLabel || ''}
+                  initialName={participant?.name || inviteLabel || ""}
                   initialAddress={participant?.address || EMPTY_ADDRESS}
                   initialHobbies={participant?.hobbies || []}
+                  initialAmazonWishlistUrl={
+                    participant?.amazonWishlistUrl || ""
+                  }
                   saving={savingProfile}
                   onSubmit={handleSaveDetails}
                 />
               )}
 
-              {step === 'hub' && participant && (
+              {step === "hub" && participant && (
                 <CountdownAndRevealHub
-                  key="hub"
+                  key='hub'
                   theme={theme}
                   event={event}
                   participant={participant}
@@ -894,7 +961,7 @@ export default function App() {
                   onChangeTab={setHubTab}
                   celebrateOnMount={justJoinedCelebration}
                   onCelebrationComplete={() => setJustJoinedCelebration(false)}
-                  onEditDetails={() => setStep('details')}
+                  onEditDetails={() => setStep("details")}
                   onOpenGoldenSecretEnvelope={handleOpenGoldenSecretEnvelope}
                 />
               )}
@@ -921,8 +988,8 @@ export default function App() {
         <MyChristmasGroupsModal
           activeGroupId={activeGroupId}
           savedGroups={savedGroups}
-          currentUserId={auth.currentUser?.uid || ''}
-          currentParticipantName={participant?.name || ''}
+          currentUserId={auth.currentUser?.uid || ""}
+          currentParticipantName={participant?.name || ""}
           onSelectGroup={(groupId) => {
             void loadGroupSession(groupId);
           }}

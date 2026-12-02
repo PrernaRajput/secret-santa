@@ -22,7 +22,19 @@ export const participantAddressSchema = z.object({
     ),
 });
 
+export const wishlistUrlSchema = z.string().trim().max(2048).refine((value) => {
+  if (!value) return true;
+  if (!/^https?:\/\/\S+$/.test(value)) return false;
+  try {
+    const url = new URL(value);
+    return (url.protocol === 'https:' || url.protocol === 'http:') && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}, 'Enter a valid wishlist link starting with https:// or leave it blank');
+
 export const participantFormSchema = z.object({
+  amazonWishlistUrl: wishlistUrlSchema.optional(),
   name: z.string().trim().min(2, 'Please enter your full name').max(100),
   address: participantAddressSchema,
   hobbies: z

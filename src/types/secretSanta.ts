@@ -29,6 +29,7 @@ export interface ParticipantProfile {
   name: string;
   address: ParticipantAddress;
   hobbies: string[];
+  amazonWishlistUrl?: string;
   avatarId: string;
   genderPreference: GenderCategory;
   selectedTheme: ThemeId;
@@ -128,6 +129,7 @@ export interface MatchAssignment {
   recipientName: string;
   recipientAvatarId: string;
   recipientHobbies: string[];
+  recipientAmazonWishlistUrl?: string;
   recipientAddress: ParticipantAddress;
   recipientDislikes?: GiftDislikesShareable | null;
 }

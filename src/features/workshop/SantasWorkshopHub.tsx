@@ -703,7 +703,7 @@ export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = ({
   return (
     <section
       aria-label="Santa's Workshop"
-      className={`relative w-full rounded-[28px] overflow-hidden ${cfg.cardClass}`}
+      className={`relative w-full h-full min-h-0 rounded-[28px] overflow-y-auto overscroll-contain ${cfg.cardClass}`}
     >
       {/* Illustrated Workshop Banner */}
       <div className="relative h-44 sm:h-52 w-full overflow-hidden">

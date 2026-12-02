@@ -1,3 +1,4 @@
+import { wishlistUrlSchema } from '../utils/addressParser';
 import {
   collection,
   deleteDoc,
@@ -553,6 +554,7 @@ export async function saveParticipantProfile(
     name: string;
     address: ParticipantAddress;
     hobbies: string[];
+    amazonWishlistUrl?: string;
     avatarId: string;
     genderPreference: GenderCategory;
     selectedTheme: ThemeId;
@@ -572,6 +574,10 @@ export async function saveParticipantProfile(
       postalCode: payload.address.postalCode.trim().slice(0, 12),
       phone: payload.address.phone.trim().slice(0, 20),
     };
+    const amazonWishlistUrl = wishlistUrlSchema.parse(payload.amazonWishlistUrl ?? '');
+    const wishlistFields = amazonWishlistUrl || (snap.exists() && 'amazonWishlistUrl' in snap.data())
+      ? { amazonWishlistUrl }
+      : {};
     const sanitizedHobbies = payload.hobbies
       .map((h) => h.trim().slice(0, 40))
       .filter(Boolean)
@@ -584,6 +590,7 @@ export async function saveParticipantProfile(
         name: payload.name.trim().slice(0, 100),
         address: sanitizedAddress,
         hobbies: sanitizedHobbies,
+        ...wishlistFields,
         avatarId: payload.avatarId,
         genderPreference: payload.genderPreference,
         selectedTheme: payload.selectedTheme,
@@ -596,6 +603,7 @@ export async function saveParticipantProfile(
         name: payload.name.trim().slice(0, 100),
         address: sanitizedAddress,
         hobbies: sanitizedHobbies,
+        ...wishlistFields,
         avatarId: payload.avatarId,
         genderPreference: payload.genderPreference,
         selectedTheme: payload.selectedTheme,
@@ -631,6 +639,7 @@ export async function fetchParticipantProfile(
         phone: String(d.address?.phone || ''),
       },
       hobbies: Array.isArray(d.hobbies) ? d.hobbies.map(String) : [],
+      amazonWishlistUrl: String(d.amazonWishlistUrl || ''),
       avatarId: String(d.avatarId || 'santa-hat-girl'),
       genderPreference: (d.genderPreference as GenderCategory) || 'all',
       selectedTheme: (d.selectedTheme as ThemeId) || 'santa',
@@ -682,6 +691,7 @@ export async function listParticipants(eventId = DEFAULT_EVENT_ID): Promise<Part
           phone: String(d.address?.phone || ''),
         },
         hobbies: Array.isArray(d.hobbies) ? d.hobbies.map(String) : [],
+        amazonWishlistUrl: String(d.amazonWishlistUrl || ''),
         avatarId: String(d.avatarId || 'santa-hat-girl'),
         genderPreference: (d.genderPreference as GenderCategory) || 'all',
         selectedTheme: (d.selectedTheme as ThemeId) || 'santa',
@@ -904,6 +914,7 @@ export async function runCryptographicMatching(
       recipientName: recipient.name,
       recipientAvatarId: recipient.avatarId,
       recipientHobbies: recipient.hobbies,
+      ...(recipient.amazonWishlistUrl ? { recipientAmazonWishlistUrl: recipient.amazonWishlistUrl } : {}),
       recipientAddress: recipient.address,
       recipientDislikes: dislikesByKey.get(recipient.id) ?? null,
       createdAt: serverTimestamp(),
@@ -1134,6 +1145,7 @@ export async function fetchMyGifteeMatch(
         recipientName: String(d.recipientName),
         recipientAvatarId: String(d.recipientAvatarId),
         recipientHobbies: Array.isArray(d.recipientHobbies) ? d.recipientHobbies.map(String) : [],
+        recipientAmazonWishlistUrl: String(d.recipientAmazonWishlistUrl || ''),
         recipientAddress: {
           line1: String(d.recipientAddress?.line1 || ''),
           line2: String(d.recipientAddress?.line2 || ''),

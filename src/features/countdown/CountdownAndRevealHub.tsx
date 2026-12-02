@@ -689,13 +689,15 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = ({
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: -14 }}
         transition={{ duration: 0.35 }}
-        className="w-full max-w-3xl mx-auto flex flex-col items-center"
+        className="w-full max-w-3xl mx-auto flex flex-col items-center h-full min-h-0"
       >
         {activeTab === 'home' ? (
           <>
-            <FestiveCharacters theme={theme} mood={characterMood} />
+            <div className="shrink-0">
+              <FestiveCharacters theme={theme} mood={characterMood} />
+            </div>
 
-            <div className={`w-full rounded-[28px] overflow-hidden -mt-4 ${cfg.cardClass}`}>
+            <div className={`w-full flex-1 min-h-0 rounded-[28px] overflow-y-auto overscroll-contain -mt-4 ${cfg.cardClass}`}>
               <ThemeCardTrim theme={theme} />
 
               <div className="p-5 sm:p-8 space-y-6">
@@ -843,6 +845,7 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = ({
                   personAvatarId={activeGiftee.recipientAvatarId}
                   personHobbies={activeGiftee.recipientHobbies}
                   personAddress={activeGiftee.recipientAddress}
+                  personAmazonWishlistUrl={activeGiftee.recipientAmazonWishlistUrl}
                   budgetText={formatBudgetGuide(event.budget)}
                   budgetAnnouncement={event.budget.announcement}
                   recipientDislikes={activeGiftee.recipientDislikes}
@@ -940,6 +943,7 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = ({
                       personAvatarId={activeGiftee.recipientAvatarId}
                       personHobbies={activeGiftee.recipientHobbies}
                       personAddress={activeGiftee.recipientAddress}
+                      personAmazonWishlistUrl={activeGiftee.recipientAmazonWishlistUrl}
                       budgetText={formatBudgetGuide(event.budget)}
                       budgetAnnouncement={event.budget.announcement}
                       recipientDislikes={activeGiftee.recipientDislikes}
@@ -1022,6 +1026,7 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = ({
                       personAvatarId={activeGiftee.recipientAvatarId}
                       personHobbies={activeGiftee.recipientHobbies}
                       personAddress={activeGiftee.recipientAddress}
+                      personAmazonWishlistUrl={activeGiftee.recipientAmazonWishlistUrl}
                       budgetText={formatBudgetGuide(event.budget)}
                       budgetAnnouncement={event.budget.announcement}
                       recipientDislikes={activeGiftee.recipientDislikes}
@@ -1421,7 +1426,7 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = ({
           </>
         ) : (
           /* Dedicated Workshop Tab (Mailbox, Sleigh, Advent Calendar & Games) */
-          <div className="w-full">
+          <div className="w-full h-full min-h-0">
             <SantasWorkshopHub
               theme={theme}
               event={event}

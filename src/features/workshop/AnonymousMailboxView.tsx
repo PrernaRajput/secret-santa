@@ -60,7 +60,7 @@ export const AnonymousMailboxView: React.FC<AnonymousMailboxViewProps> = ({
   const [flyingEnvelope, setFlyingEnvelope] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reportingId, setReportingId] = useState<string | null>(null);
-  const endRef = useRef<HTMLDivElement | null>(null);
+  const threadRef = useRef<HTMLDivElement | null>(null);
   const seedingRef = useRef(false);
 
   const windowCheck = liveMode
@@ -119,7 +119,8 @@ export const AnonymousMailboxView: React.FC<AnonymousMailboxViewProps> = ({
   useEffect(() => {
     if (messages.length > 0) {
       void markMailboxRead(assignmentId, role, liveMode);
-      endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      const thread = threadRef.current;
+      thread?.scrollTo({ top: thread.scrollHeight, behavior: 'smooth' });
     }
   }, [messages.length, assignmentId, role, liveMode]);
 
@@ -255,7 +256,8 @@ export const AnonymousMailboxView: React.FC<AnonymousMailboxViewProps> = ({
 
       {/* Letter-Paper Thread View */}
       <div
-        className="rounded-3xl border border-amber-200 bg-[#fffdf7] p-4 sm:p-5 min-h-[260px] max-h-[380px] overflow-y-auto space-y-3 shadow-inner"
+        ref={threadRef}
+        className="rounded-3xl border border-amber-200 bg-[#fffdf7] p-4 sm:p-5 min-h-[260px] max-h-[380px] overflow-y-auto overscroll-contain space-y-3 shadow-inner"
         style={{
           backgroundImage:
             'repeating-linear-gradient(transparent, transparent 29px, rgba(217,119,6,0.08) 30px)',
@@ -340,7 +342,6 @@ export const AnonymousMailboxView: React.FC<AnonymousMailboxViewProps> = ({
             );
           })
         )}
-        <div ref={endRef} />
       </div>
 
       {/* Suggested Question Chips (Great for Santa asking clues!) */}

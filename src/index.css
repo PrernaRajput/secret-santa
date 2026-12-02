@@ -19,6 +19,14 @@
   font-family: var(--font-display);
 }
 
+/* These screens scroll inside their cards, including on touch devices. */
+html:has([data-contained-scroll="true"]),
+html:has([data-contained-scroll="true"]) body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
 .font-mono-tabular {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;

@@ -2,7 +2,6 @@ import React, {useState} from "react";
 import {motion, AnimatePresence} from "motion/react";
 import {ArrowRight, MapPin, Plus, User, X, AlertCircle} from "lucide-react";
 import {
-  ImportProvider,
   ParticipantAddress,
   ThemeId,
 } from "../../types/secretSanta";
@@ -13,7 +12,6 @@ import {
 } from "../../components/themes/FestiveCharacters";
 import {HOBBY_OPTIONS} from "../../data/hobbies";
 import {participantFormSchema} from "../../utils/addressParser";
-import {AddressImportModal} from "./AddressImportModal";
 import {playPopSound} from "../../utils/sound";
 
 interface DetailsScreenProps {
@@ -21,63 +19,34 @@ interface DetailsScreenProps {
   initialName: string;
   initialAddress: ParticipantAddress;
   initialHobbies: string[];
+  initialAmazonWishlistUrl?: string;
   saving: boolean;
   onSubmit: (data: {
     name: string;
     address: ParticipantAddress;
     hobbies: string[];
+    amazonWishlistUrl?: string;
   }) => Promise<void>;
 }
-
-const IMPORT_BUTTONS: {
-  id: ImportProvider;
-  label: string;
-  styleClass: string;
-}[] = [
-  {
-    id: "blinkit",
-    label: "blinkit",
-    styleClass:
-      "bg-[#F8CB46] hover:bg-[#f2bf2c] text-stone-950 font-extrabold border-amber-500/50",
-  },
-  {
-    id: "amazon",
-    label: "amazon",
-    styleClass:
-      "bg-[#232F3E] hover:bg-[#1a2430] text-white font-bold border-slate-700",
-  },
-  {
-    id: "zomato",
-    label: "zomato",
-    styleClass:
-      "bg-[#E23744] hover:bg-[#cc2a37] text-white font-extrabold italic border-rose-700",
-  },
-  {
-    id: "flipkart",
-    label: "Flipkart",
-    styleClass:
-      "bg-[#2874F0] hover:bg-[#1f63d4] text-white font-bold border-blue-700",
-  },
-];
 
 export const DetailsScreen: React.FC<DetailsScreenProps> = ({
   theme,
   initialName,
   initialAddress,
   initialHobbies,
+  initialAmazonWishlistUrl = "",
   saving,
   onSubmit,
 }) => {
   const cfg = THEME_CONFIGS[theme];
 
   const [name, setName] = useState(initialName);
+  const [amazonWishlistUrl, setAmazonWishlistUrl] = useState(initialAmazonWishlistUrl);
   const [address, setAddress] = useState<ParticipantAddress>(initialAddress);
   const [hobbies, setHobbies] = useState<string[]>(initialHobbies);
   const [customHobby, setCustomHobby] = useState("");
   const [hobbyToast, setHobbyToast] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
-  const [activeImportProvider, setActiveImportProvider] =
-    useState<ImportProvider | null>(null);
 
   const showMaxHobbyToast = () => {
     setHobbyToast("Whoa! Santa only has room for 5 clues! 🎅");
@@ -129,18 +98,6 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
     setHobbyToast(null);
   };
 
-  const handleApplyParsedAddress = (parsed: Partial<ParticipantAddress>) => {
-    setAddress((prev) => ({
-      line1: parsed.line1 || prev.line1,
-      line2: parsed.line2 ?? prev.line2,
-      landmark: parsed.landmark ?? prev.landmark,
-      city: parsed.city || prev.city,
-      state: parsed.state || prev.state,
-      postalCode: parsed.postalCode || prev.postalCode,
-      phone: parsed.phone ?? prev.phone,
-    }));
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
@@ -148,6 +105,7 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
       name,
       address,
       hobbies,
+      amazonWishlistUrl,
     });
     if (!result.success) {
       setFormError(
@@ -170,12 +128,14 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
         animate={{opacity: 1, y: 0}}
         exit={{opacity: 0, y: -14}}
         transition={{duration: 0.35}}
-        className='w-full max-w-3xl mx-auto flex flex-col items-center'
+        className='w-full max-w-3xl h-full min-h-0 mx-auto flex flex-col items-center'
       >
-        <FestiveCharacters theme={theme} mood='happy' compact />
+        <div className='shrink-0'>
+          <FestiveCharacters theme={theme} mood='happy' compact />
+        </div>
 
         <div
-          className={`w-full rounded-[28px] overflow-hidden -mt-3 ${cfg.cardClass}`}
+          className={`w-full flex-1 min-h-0 rounded-[28px] overflow-y-auto overscroll-contain -mt-3 ${cfg.cardClass}`}
         >
           <ThemeCardTrim theme={theme} />
 
@@ -219,35 +179,13 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
                 />
               </div>
 
-              {/* Brand Import Buttons: Blinkit, Amazon, Zomato, Flipkart */}
-              <div className='space-y-2 pt-1'>
-                <div className='flex items-center justify-between gap-2 flex-wrap'>
-                  <span
-                    className={`flex items-center gap-1.5 text-sm font-bold ${cfg.cardText}`}
-                  >
-                    <MapPin className='w-4 h-4' />
-                    Delivery Address *
-                  </span>
-                  <span className={`text-xs font-medium ${cfg.mutedText}`}>
-                    Import address from:
-                  </span>
-                </div>
-
-                <div className='grid grid-cols-2 sm:grid-cols-4 gap-2'>
-                  {IMPORT_BUTTONS.map((btn) => (
-                    <button
-                      key={btn.id}
-                      type='button'
-                      onClick={() => {
-                        playPopSound();
-                        setActiveImportProvider(btn.id);
-                      }}
-                      className={`min-h-[42px] px-3 py-2 rounded-xl border text-sm tracking-tight shadow-sm transition-transform hover:-translate-y-0.5 active:translate-y-0 cursor-pointer whitespace-nowrap ${btn.styleClass}`}
-                    >
-                      {btn.label}
-                    </button>
-                  ))}
-                </div>
+              <div className='pt-1'>
+                <span
+                  className={`flex items-center gap-1.5 text-sm font-bold ${cfg.cardText}`}
+                >
+                  <MapPin className='w-4 h-4' />
+                  Delivery Address *
+                </span>
               </div>
 
               {/* Structured India-focused Address Fields */}
@@ -400,6 +338,26 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
               </div>
             </div>
 
+            <div className='space-y-2'>
+              <label htmlFor='amazon-wishlist' className={`block text-sm font-semibold ${cfg.cardText}`}>
+                Amazon wishlist link (optional)
+              </label>
+              <input
+                id='amazon-wishlist'
+                type='url'
+                inputMode='url'
+                maxLength={2048}
+                value={amazonWishlistUrl}
+                onChange={(e) => setAmazonWishlistUrl(e.target.value)}
+                placeholder='https://www.amazon.in/hz/wishlist/ls/...'
+                aria-describedby='amazon-wishlist-help'
+                className={`w-full min-h-[44px] rounded-2xl border px-4 py-2 text-sm focus:outline-none focus:ring-2 ${cfg.inputClass}`}
+              />
+              <p id='amazon-wishlist-help' className={`text-sm ${cfg.mutedText}`}>
+                Share your wishlist with your Secret Santa. Use a link others can view, or leave this blank.
+              </p>
+            </div>
+
             {/* Section 2: Hobbies & Gift Clues (1–5 Max) */}
             <div className='space-y-3 pt-2 border-t border-black/10'>
               <div className='flex items-center justify-between gap-2'>
@@ -540,15 +498,6 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
         </div>
       </motion.section>
 
-      <AnimatePresence>
-        {activeImportProvider && (
-          <AddressImportModal
-            provider={activeImportProvider}
-            onClose={() => setActiveImportProvider(null)}
-            onApplyParsedAddress={handleApplyParsedAddress}
-          />
-        )}
-      </AnimatePresence>
     </>
   );
 };
