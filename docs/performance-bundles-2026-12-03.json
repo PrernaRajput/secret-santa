@@ -1,0 +1,107 @@
+{
+  "method": "Production Vite artifacts; gzip sizes computed with Python gzip at default compression, same method before/after",
+  "baseline": [
+    {
+      "file": "index-BZRSGycG.js",
+      "bytes": 1829765,
+      "gzip": 486389
+    }
+  ],
+  "optimized": [
+    {
+      "file": "NaughtyOrNiceView-D0IkOq-m.js",
+      "bytes": 8725,
+      "gzip": 3172
+    },
+    {
+      "file": "compass-Cm_p30Sa.js",
+      "bytes": 419,
+      "gzip": 308
+    },
+    {
+      "file": "DeliveryTrackerView-C73YdmX1.js",
+      "bytes": 18667,
+      "gzip": 5656
+    },
+    {
+      "file": "AdminDashboard-DSPTKXrL.js",
+      "bytes": 157024,
+      "gzip": 33121
+    },
+    {
+      "file": "MyChristmasGroupsModal-X-3TY3ob.js",
+      "bytes": 10685,
+      "gzip": 3571
+    },
+    {
+      "file": "GuessYourSantaView-CWUzgiuD.js",
+      "bytes": 10030,
+      "gzip": 3644
+    },
+    {
+      "file": "send-CiCHuUXR.js",
+      "bytes": 463,
+      "gzip": 335
+    },
+    {
+      "file": "GiftDislikesView-BS8ar_R5.js",
+      "bytes": 16086,
+      "gzip": 4248
+    },
+    {
+      "file": "AnonymousMailboxView-CzLyZtJW.js",
+      "bytes": 9196,
+      "gzip": 3955
+    },
+    {
+      "file": "AdventCalendarView-BZywf4ib.js",
+      "bytes": 6752,
+      "gzip": 2589
+    },
+    {
+      "file": "log-out-0nKuMKC2.js",
+      "bytes": 1144,
+      "gzip": 465
+    },
+    {
+      "file": "clock-DJBmuQdH.js",
+      "bytes": 337,
+      "gzip": 269
+    },
+    {
+      "file": "ThankYouCardView-Cpk8hE5f.js",
+      "bytes": 7531,
+      "gzip": 2764
+    },
+    {
+      "file": "index-C7gQ6ICP.js",
+      "bytes": 1437536,
+      "gzip": 396358
+    },
+    {
+      "file": "ban-DdXpPpTo.js",
+      "bytes": 349,
+      "gzip": 274
+    },
+    {
+      "file": "GoldenWorldOverlay-CTDdAWLS.js",
+      "bytes": 23393,
+      "gzip": 7169
+    },
+    {
+      "file": "SantasWheelView-B7cPDBXG.js",
+      "bytes": 6194,
+      "gzip": 2751
+    },
+    {
+      "file": "wallet-D4U9gOd4.js",
+      "bytes": 5007,
+      "gzip": 1379
+    },
+    {
+      "file": "CountdownAndRevealHub-Cu2DURRv.js",
+      "bytes": 119850,
+      "gzip": 32587
+    }
+  ]
+}

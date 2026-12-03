@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import confetti from 'canvas-confetti';
 import {
@@ -34,7 +34,7 @@ import {
   WorkshopFeatureId,
 } from '../../types/secretSanta';
 import { THEME_CONFIGS } from '../../components/themes/ThemeConfig';
-import workshopHeroImg from '../../assets/images/santas_workshop_hero_1795780814432.jpg';
+import workshopHeroImg from '../../assets/images/santas_workshop_hero_1795780814432.webp';
 import {
   formatBudgetGuide,
   getDailyElfChallenge,
@@ -54,20 +54,20 @@ import {
 } from '../../services/workshopService';
 import { playChimeSound, playMagicSparkleSound, playPopSound } from '../../utils/sound';
 import { WORKSHOP_DATA_RESET_EVENT } from '../../services/adminTestingResetService';
-import { AnonymousMailboxView } from './AnonymousMailboxView';
-import { GuessYourSantaView } from './GuessYourSantaView';
-import { DeliveryTrackerView } from './DeliveryTrackerView';
-import { ThankYouCardView } from './ThankYouCardView';
-import { AdventCalendarView } from './AdventCalendarView';
-import { SantasWheelView } from './SantasWheelView';
-import { NaughtyOrNiceView } from './NaughtyOrNiceView';
+const AnonymousMailboxView = lazy(() => import('./AnonymousMailboxView').then(module => ({ default: module.AnonymousMailboxView })));
+const GuessYourSantaView = lazy(() => import('./GuessYourSantaView').then(module => ({ default: module.GuessYourSantaView })));
+const DeliveryTrackerView = lazy(() => import('./DeliveryTrackerView').then(module => ({ default: module.DeliveryTrackerView })));
+const ThankYouCardView = lazy(() => import('./ThankYouCardView').then(module => ({ default: module.ThankYouCardView })));
+const AdventCalendarView = lazy(() => import('./AdventCalendarView').then(module => ({ default: module.AdventCalendarView })));
+const SantasWheelView = lazy(() => import('./SantasWheelView').then(module => ({ default: module.SantasWheelView })));
+const NaughtyOrNiceView = lazy(() => import('./NaughtyOrNiceView').then(module => ({ default: module.NaughtyOrNiceView })));
 import {
   ElfRewardModal,
   HiddenElfHuntView,
   PeekingElfWidget,
 } from './HiddenElfCompanion';
 import { GingerbreadCookiePreview, GingerbreadStudioView } from './GingerbreadStudioView';
-import { GiftDislikesView } from './GiftDislikesView';
+const GiftDislikesView = lazy(() => import('./GiftDislikesView').then(module => ({ default: module.GiftDislikesView })));
 import {
   CollectibleOrnamentOption,
   InteractiveSnowGlobe,
@@ -917,7 +917,7 @@ export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = ({
                 )}
               </div>
 
-              {renderActiveFeature()}
+              <Suspense fallback={<div role="status" className="p-5 text-center">Loading festive activity…</div>}>{renderActiveFeature()}</Suspense>
             </motion.div>
           )}
         </AnimatePresence>

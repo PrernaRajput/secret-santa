@@ -1,0 +1,127 @@
+{
+  "method": "Production Express build; headless Chrome; Firebase blocked; no authentication or data writes",
+  "runs": [
+    {
+      "scenario": "cold",
+      "lcp": 296,
+      "cls": 0.00004480383500958061,
+      "longTasks": [],
+      "js": [
+        {
+          "url": "index-BZRSGycG.js",
+          "transfer": 488202
+        }
+      ],
+      "images": [
+        {
+          "url": "desi_santa_buffalo_desktop_1795638737527.jpg",
+          "transfer": 791610
+        },
+        {
+          "url": "desi_santa_buffalo_mobile_1795638738554.jpg",
+          "transfer": 913125
+        }
+      ],
+      "ready": true,
+      "heap": 5123732
+    },
+    {
+      "scenario": "warm",
+      "lcp": 136,
+      "cls": 0.00004480383500958061,
+      "longTasks": [],
+      "js": [
+        {
+          "url": "index-BZRSGycG.js",
+          "transfer": 300
+        }
+      ],
+      "images": [
+        {
+          "url": "desi_santa_buffalo_desktop_1795638737527.jpg",
+          "transfer": 300
+        },
+        {
+          "url": "desi_santa_buffalo_mobile_1795638738554.jpg",
+          "transfer": 300
+        }
+      ],
+      "ready": true,
+      "heap": 5142588
+    },
+    {
+      "scenario": "mobile-throttled",
+      "lcp": 3804,
+      "cls": 0.0008839160063617342,
+      "longTasks": [
+        202
+      ],
+      "js": [
+        {
+          "url": "index-BZRSGycG.js",
+          "transfer": 488202
+        }
+      ],
+      "images": [
+        {
+          "url": "desi_santa_buffalo_desktop_1795638737527.jpg",
+          "transfer": 791610
+        },
+        {
+          "url": "desi_santa_buffalo_mobile_1795638738554.jpg",
+          "transfer": 913125
+        }
+      ],
+      "ready": true,
+      "heap": 5201924
+    }
+  ],
+  "errors": [],
+  "dialogCycles": [
+    {
+      "cycles": 20,
+      "heap": 5963508,
+      "dom": {
+        "documents": 1,
+        "nodes": 116,
+        "jsEventListeners": 160
+      }
+    },
+    {
+      "cycles": 40,
+      "heap": 6051764,
+      "dom": {
+        "documents": 1,
+        "nodes": 117,
+        "jsEventListeners": 160
+      }
+    },
+    {
+      "cycles": 60,
+      "heap": 6078596,
+      "dom": {
+        "documents": 1,
+        "nodes": 116,
+        "jsEventListeners": 160
+      }
+    },
+    {
+      "cycles": 80,
+      "heap": 6222800,
+      "dom": {
+        "documents": 1,
+        "nodes": 117,
+        "jsEventListeners": 160
+      }
+    },
+    {
+      "cycles": 100,
+      "heap": 6257488,
+      "dom": {
+        "documents": 1,
+        "nodes": 116,
+        "jsEventListeners": 160
+      }
+    }
+  ]
+}

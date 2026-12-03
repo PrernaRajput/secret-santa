@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import confetti from 'canvas-confetti';
 import { Award, Clock, RotateCw, Sparkles } from 'lucide-react';
@@ -36,6 +36,17 @@ export const SantasWheelView: React.FC<SantasWheelViewProps> = ({
   onSpinComplete,
 }) => {
   const cfg = THEME_CONFIGS[theme];
+  const mountedRef = useRef(false);
+  const tickRef = useRef<number | undefined>(undefined);
+  const finishRef = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      window.clearInterval(tickRef.current);
+      window.clearTimeout(finishRef.current);
+    };
+  }, []);
   const [todaySpin, setTodaySpin] = useState<DailyWheelSpinRecord | null>(null);
   const [history, setHistory] = useState<DailyWheelSpinRecord[]>([]);
   const [rotationDeg, setRotationDeg] = useState(0);
@@ -66,7 +77,8 @@ export const SantasWheelView: React.FC<SantasWheelViewProps> = ({
     setSpinning(true);
 
     // Subtle tick ticks while spinning
-    const tickInterval = window.setInterval(() => playWheelTickSound(), 170);
+    const tickInterval = window.setInterval(() => { if (!document.hidden) playWheelTickSound(); }, 170);
+    tickRef.current = tickInterval;
 
     try {
       const res = await spinSantasWheel({
@@ -76,6 +88,7 @@ export const SantasWheelView: React.FC<SantasWheelViewProps> = ({
         liveMode,
       });
 
+      if (!mountedRef.current) return;
       if (!res.ok || !res.record) {
         window.clearInterval(tickInterval);
         setSpinning(false);
@@ -89,7 +102,7 @@ export const SantasWheelView: React.FC<SantasWheelViewProps> = ({
       const finalDeg = 360 * 5 + (360 - slotCenterDeg);
       setRotationDeg(finalDeg);
 
-      window.setTimeout(() => {
+      finishRef.current = window.setTimeout(() => {
         window.clearInterval(tickInterval);
         setSpinning(false);
         setTodaySpin(res.record!);
@@ -107,7 +120,7 @@ export const SantasWheelView: React.FC<SantasWheelViewProps> = ({
     } catch {
       window.clearInterval(tickInterval);
       setSpinning(false);
-      setError('Wheel spin interrupted. Please try again.');
+      if (mountedRef.current) setError('Wheel spin interrupted. Please try again.');
     }
   };
 

@@ -21,7 +21,7 @@ export const ThemeBackdrop: React.FC<ThemeBackdropProps> = ({ theme }) => {
   const cfg = THEME_CONFIGS[theme];
 
   return (
-    <div className="fixed inset-0 z-0 overflow-hidden pointer-events-none select-none">
+    <div style={{ background: cfg.backdropFallback }} className="fixed inset-0 z-0 overflow-hidden pointer-events-none select-none">
       {/* Smooth Cross-Fading 3D Backdrop Scene */}
       <AnimatePresence mode="sync">
         <motion.div
@@ -35,6 +35,8 @@ export const ThemeBackdrop: React.FC<ThemeBackdropProps> = ({ theme }) => {
         >
           <img
             src={cfg.backdropImage}
+            fetchPriority="high"
+            decoding="async"
             alt=""
             aria-hidden="true"
             referrerPolicy="no-referrer"

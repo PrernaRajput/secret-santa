@@ -33,7 +33,7 @@ export const THEME_CONFIGS: Record<ThemeId, ThemeTokens> = {
     name: "Santa's Snowy Christmas",
     tagline: 'Snowflakes, sleigh bells & midnight magic',
     emoji: '🎅',
-    backdropImage: '/src/assets/images/theme_santa_snow_bg_1795638738590.jpg',
+    backdropImage: '/src/assets/images/theme_santa_snow_bg_1795638738590.webp',
     backdropFallback: 'linear-gradient(180deg, #1e1b4b 0%, #312e81 45%, #4c1d95 100%)',
     scrimClass: 'bg-gradient-to-b from-indigo-950/65 via-indigo-950/45 to-slate-950/75',
     cardClass:
@@ -65,7 +65,7 @@ export const THEME_CONFIGS: Record<ThemeId, ThemeTokens> = {
     name: 'Chocolate Wonderland',
     tagline: 'Melted cocoa, golden truffles & gingerbread',
     emoji: '🍫',
-    backdropImage: '/src/assets/images/theme_chocolate_bg_1795638738005.jpg',
+    backdropImage: '/src/assets/images/theme_chocolate_bg_1795638738005.webp',
     backdropFallback: 'linear-gradient(180deg, #2b1409 0%, #4a2311 50%, #241007 100%)',
     scrimClass: 'bg-gradient-to-b from-[#1f0d05]/65 via-[#2e1509]/45 to-[#1a0a03]/80',
     cardClass:
@@ -97,7 +97,7 @@ export const THEME_CONFIGS: Record<ThemeId, ThemeTokens> = {
     name: 'Desi Santa Dhamaka',
     tagline: 'Bhangra bells, Bhaisa sleigh & full Bollywood drama!',
     emoji: '🤪',
-    backdropImage: '/src/assets/images/theme_desi_funny_bg_1795678538015.jpg',
+    backdropImage: '/src/assets/images/theme_desi_funny_bg_1795678538015.webp',
     backdropFallback: 'linear-gradient(180deg, #0c4a6e 0%, #701a75 55%, #450a0a 100%)',
     scrimClass: 'bg-gradient-to-b from-teal-950/55 via-fuchsia-950/35 to-rose-950/75',
     cardClass:

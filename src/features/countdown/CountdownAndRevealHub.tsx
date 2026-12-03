@@ -244,8 +244,19 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = ({
   }, [celebrateOnMount]);
 
   useEffect(() => {
-    const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
-    return () => window.clearInterval(timer);
+    let timer: number | undefined;
+    const syncClock = () => {
+      window.clearInterval(timer);
+      if (document.hidden) return;
+      setNowMs(Date.now());
+      timer = window.setInterval(() => setNowMs(Date.now()), 1000);
+    };
+    syncClock();
+    document.addEventListener('visibilitychange', syncClock);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', syncClock);
+    };
   }, []);
 
   const gifteeTimer = useMemo(

@@ -134,7 +134,7 @@ export function stopSnowGlobeMusic(): void {
 }
 
 function getAudioContext(): AudioContext | null {
-  if (isMutedGlobal) return null;
+  if (isMutedGlobal || (typeof document !== 'undefined' && document.hidden)) return null;
   if (typeof window === 'undefined') return null;
   const Ctx =
     window.AudioContext ||
@@ -160,6 +160,7 @@ export function playPopSound() {
   osc.frequency.exponentialRampToValueAtTime(760, now + 0.08);
   gain.gain.setValueAtTime(0.18, now);
   gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+  osc.onended = () => { osc.disconnect(); gain.disconnect(); };
   osc.connect(gain);
   gain.connect(ctx.destination);
   osc.start(now);
@@ -178,6 +179,7 @@ export function playBoingSound() {
   osc.frequency.exponentialRampToValueAtTime(290, now + 0.22);
   gain.gain.setValueAtTime(0.22, now);
   gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+  osc.onended = () => { osc.disconnect(); gain.disconnect(); };
   osc.connect(gain);
   gain.connect(ctx.destination);
   osc.start(now);
@@ -197,6 +199,7 @@ export function playChimeSound() {
     gain.gain.setValueAtTime(0.001, now + idx * 0.075);
     gain.gain.linearRampToValueAtTime(0.16, now + idx * 0.075 + 0.02);
     gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.075 + 0.35);
+    osc.onended = () => { osc.disconnect(); gain.disconnect(); };
     osc.connect(gain);
     gain.connect(ctx.destination);
     osc.start(now + idx * 0.075);
@@ -215,6 +218,7 @@ export function playOvenBellSound() {
     osc.frequency.setValueAtTime(freq, now);
     gain.gain.setValueAtTime(idx === 0 ? 0.22 : 0.09, now);
     gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.85);
+    osc.onended = () => { osc.disconnect(); gain.disconnect(); };
     osc.connect(gain);
     gain.connect(ctx.destination);
     osc.start(now);
@@ -233,6 +237,7 @@ export function playWheelTickSound() {
   osc.frequency.exponentialRampToValueAtTime(320, now + 0.035);
   gain.gain.setValueAtTime(0.11, now);
   gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+  osc.onended = () => { osc.disconnect(); gain.disconnect(); };
   osc.connect(gain);
   gain.connect(ctx.destination);
   osc.start(now);
@@ -251,6 +256,7 @@ export function playMailboxWhooshSound() {
   gain.gain.setValueAtTime(0.001, now);
   gain.gain.linearRampToValueAtTime(0.14, now + 0.06);
   gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+  osc.onended = () => { osc.disconnect(); gain.disconnect(); };
   osc.connect(gain);
   gain.connect(ctx.destination);
   osc.start(now);
@@ -271,6 +277,7 @@ export function playMagicSparkleSound() {
     gain.gain.setValueAtTime(0.001, t);
     gain.gain.linearRampToValueAtTime(0.12, t + 0.015);
     gain.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
+    osc.onended = () => { osc.disconnect(); gain.disconnect(); };
     osc.connect(gain);
     gain.connect(ctx.destination);
     osc.start(t);
@@ -297,6 +304,7 @@ export function playGoldenSecretFanfare() {
     gain.gain.setValueAtTime(0.001, now);
     gain.gain.linearRampToValueAtTime(0.065, now + 0.25);
     gain.gain.exponentialRampToValueAtTime(0.0008, now + 1.85);
+    osc.onended = () => { osc.disconnect(); gain.disconnect(); };
     osc.connect(gain);
     gain.connect(ctx.destination);
     osc.start(now);
@@ -314,6 +322,7 @@ export function playGoldenSecretFanfare() {
     gain.gain.setValueAtTime(0.001, t);
     gain.gain.linearRampToValueAtTime(0.14, t + 0.02);
     gain.gain.exponentialRampToValueAtTime(0.0008, t + 0.9);
+    osc.onended = () => { osc.disconnect(); gain.disconnect(); };
     osc.connect(gain);
     gain.connect(ctx.destination);
     osc.start(t);
@@ -436,6 +445,7 @@ function playSynthesizedFaaaahFallback() {
   noise.connect(noiseFilter);
   noiseFilter.connect(noiseGain);
   noiseGain.connect(ctx.destination);
+  noise.onended = () => { noise.disconnect(); noiseFilter.disconnect(); noiseGain.disconnect(); };
   noise.start(now);
 
   const chordFreqs = [220, 277.18, 329.63, 440];
@@ -464,6 +474,7 @@ function playSynthesizedFaaaahFallback() {
   lfo.frequency.setValueAtTime(5.5, now + 0.2);
   lfoGain.gain.setValueAtTime(6, now + 0.2);
   lfo.connect(lfoGain);
+  lfo.onended = () => { lfo.disconnect(); lfoGain.disconnect(); formant1.disconnect(); formant2.disconnect(); masterVoiceGain.disconnect(); };
   lfo.start(now + 0.08);
   lfo.stop(now + 1.48);
 
@@ -473,6 +484,7 @@ function playSynthesizedFaaaahFallback() {
     osc.frequency.setValueAtTime(baseFreq * 0.92, now + 0.08);
     osc.frequency.exponentialRampToValueAtTime(baseFreq, now + 0.24);
     lfoGain.connect(osc.frequency);
+    osc.onended = () => osc.disconnect();
     osc.connect(formant1);
     osc.connect(formant2);
     osc.start(now + 0.08);
@@ -489,6 +501,7 @@ function playSynthesizedFaaaahFallback() {
     bellGain.gain.setValueAtTime(0.001, start);
     bellGain.gain.linearRampToValueAtTime(0.11, start + 0.02);
     bellGain.gain.exponentialRampToValueAtTime(0.001, start + 0.55);
+    bell.onended = () => { bell.disconnect(); bellGain.disconnect(); };
     bell.connect(bellGain);
     bellGain.connect(ctx.destination);
     bell.start(start);

@@ -1,4 +1,4 @@
-import React, {useEffect, useMemo, useState} from "react";
+import React, {useEffect, useMemo, useRef, useState} from "react";
 import {motion} from "motion/react";
 
 interface DesiSantaLoaderProps {
@@ -26,11 +26,21 @@ export const DesiSantaLoader: React.FC<DesiSantaLoaderProps> = ({
   onComplete,
 }) => {
   const [progress, setProgress] = useState(0);
+  const [isDesktop, setIsDesktop] = useState(() => window.matchMedia('(min-width: 768px)').matches);
+  useEffect(() => {
+    const query = window.matchMedia('(min-width: 768px)');
+    const update = () => setIsDesktop(query.matches);
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
 
   useEffect(() => {
     const start = performance.now();
     const durationMs = 3100;
     let rafId = 0;
+    let completionTimer: number | undefined;
 
     const tick = (now: number) => {
       const elapsed = now - start;
@@ -44,20 +54,23 @@ export const DesiSantaLoader: React.FC<DesiSantaLoaderProps> = ({
       if (ratio < 1) {
         rafId = requestAnimationFrame(tick);
       } else {
-        window.setTimeout(onComplete, 260);
+        completionTimer = window.setTimeout(() => onCompleteRef.current(), 260);
       }
     };
 
     rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [onComplete]);
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.clearTimeout(completionTimer);
+    };
+  }, []);
 
   // Scene markup is independent of the progress counter; keep its existing motion nodes.
   const artwork = useMemo(
     () => (
       <>
-        {/* Desktop 16:9 Scene (md and up) */}
-        <div className='hidden md:block absolute inset-0 overflow-hidden'>
+        {isDesktop ? (
+<div className='absolute inset-0 overflow-hidden'>
           <motion.div
             initial={{x: 80, scale: 1.07, opacity: 0.6}}
             animate={{x: 0, scale: 1.02, opacity: 1}}
@@ -65,7 +78,7 @@ export const DesiSantaLoader: React.FC<DesiSantaLoaderProps> = ({
             className='absolute inset-0'
           >
             <img
-              src='/src/assets/images/desi_santa_buffalo_desktop_1795638737527.jpg'
+              src='/src/assets/images/desi_santa_buffalo_desktop_1795638737527.webp'
               alt='Desi Santa Claus riding a decorated black Indian water buffalo in a snowy midnight village'
               referrerPolicy='no-referrer'
               className='w-full h-full object-cover object-left animate-gallop'
@@ -74,9 +87,8 @@ export const DesiSantaLoader: React.FC<DesiSantaLoaderProps> = ({
           {/* Right-side cinematic readability gradient */}
           <div className='absolute inset-0 bg-gradient-to-r from-transparent via-[#060d24]/35 to-[#060d24]/95' />
         </div>
-
-        {/* Mobile 9:16 Dedicated Portrait Scene */}
-        <div className='block md:hidden absolute inset-0 overflow-hidden'>
+        ) : (
+<div className='absolute inset-0 overflow-hidden'>
           <motion.div
             initial={{x: 55, scale: 1.06, opacity: 0.7}}
             animate={{x: 0, scale: 1.02, opacity: 1}}
@@ -84,7 +96,7 @@ export const DesiSantaLoader: React.FC<DesiSantaLoaderProps> = ({
             className='absolute inset-0'
           >
             <img
-              src='/src/assets/images/desi_santa_buffalo_mobile_1795638738554.jpg'
+              src='/src/assets/images/desi_santa_buffalo_mobile_1795638738554.webp'
               alt='Desi Santa Claus riding a decorated black Indian water buffalo'
               referrerPolicy='no-referrer'
               className='w-full h-full object-cover object-top animate-gallop'
@@ -93,6 +105,7 @@ export const DesiSantaLoader: React.FC<DesiSantaLoaderProps> = ({
           {/* Lower-third readability gradient */}
           <div className='absolute inset-0 bg-gradient-to-b from-transparent via-[#060d24]/25 to-[#060d24]/95' />
         </div>
+        )}
 
         {/* Magical Golden Particle Trail */}
         <div className='pointer-events-none absolute inset-0 overflow-hidden'>
@@ -130,7 +143,7 @@ export const DesiSantaLoader: React.FC<DesiSantaLoaderProps> = ({
         </div>
       </>
     ),
-    [],
+    [isDesktop],
   );
 
   return (

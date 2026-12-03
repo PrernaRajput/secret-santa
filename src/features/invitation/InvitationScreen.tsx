@@ -1,4 +1,4 @@
-import React, {useRef, useState} from "react";
+import React, {useEffect, useRef, useState} from "react";
 import {motion, AnimatePresence} from "motion/react";
 import {Sparkles, AlertCircle, KeyRound, LifeBuoy} from "lucide-react";
 import {playChimeSound, playPopSound} from "../../utils/sound";
@@ -38,24 +38,33 @@ export const InvitationScreen: React.FC<InvitationScreenProps> = ({
   const [redeeming, setRedeeming] = useState(false);
   const envelopeRef = useRef<HTMLDivElement>(null);
 
+  const unwrapTimers = useRef<number[]>([]);
+  useEffect(() => () => unwrapTimers.current.forEach(window.clearTimeout), []);
+
   const handleUnwrap = () => {
     if (phase !== "idle") return;
     envelopeRef.current?.scrollIntoView({behavior: "smooth", block: "center"});
     playPopSound();
     setPhase("pop");
 
-    window.setTimeout(() => {
-      setPhase("open");
-      playChimeSound();
-    }, 320);
+    unwrapTimers.current.push(
+      window.setTimeout(() => {
+        setPhase("open");
+        playChimeSound();
+      }, 320),
+    );
 
-    window.setTimeout(() => {
-      setPhase("letter");
-    }, 820);
+    unwrapTimers.current.push(
+      window.setTimeout(() => {
+        setPhase("letter");
+      }, 520),
+    );
 
-    window.setTimeout(() => {
-      onUnwrapComplete();
-    }, 3400);
+    unwrapTimers.current.push(
+      window.setTimeout(() => {
+        onUnwrapComplete();
+      }, 1700),
+    );
   };
 
   const handleManualSubmit = async (e: React.FormEvent) => {

@@ -7,6 +7,10 @@
     --font-mono: 'JetBrains Mono', ui-monospace, monospace;
   }
 
+  body {
+    background-color: #070709;
+  }
+
   html,
   body {
     font-family: var(--font-sans);
@@ -209,4 +213,9 @@ html:has([data-contained-scroll="true"]) body {
   .animate-sparkle {
     animation: none !important;
   }
+}
+
+/* Suspend decorative CSS work in background tabs; resume at the same position. */
+html[data-page-hidden] *, html[data-page-hidden] *::before, html[data-page-hidden] *::after {
+  animation-play-state: paused !important;
 }

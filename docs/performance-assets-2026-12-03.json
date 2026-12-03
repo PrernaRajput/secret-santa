@@ -1,0 +1,125 @@
+{
+  "totalBytes": 56541946,
+  "largest": [
+    {
+      "file": "public/assets/aistudio/Secret_Santa_App_Journey-3__1__6907999e.png",
+      "bytes": 2550689,
+      "dimensions": [
+        "  pixelWidth: 1536",
+        "  pixelHeight: 1024"
+      ]
+    },
+    {
+      "file": "public/assets/aistudio/Secret_Santa_App_Journey-3_6907999e.png",
+      "bytes": 2550689,
+      "dimensions": [
+        "  pixelWidth: 1536",
+        "  pixelHeight: 1024"
+      ]
+    },
+    {
+      "file": "public/assets/aistudio/image_212cc854.png",
+      "bytes": 2534422,
+      "dimensions": [
+        "  pixelWidth: 1448",
+        "  pixelHeight: 1086"
+      ]
+    },
+    {
+      "file": "public/assets/aistudio/Playful_Secret_Santa_Invitation-4_b9150f29.png",
+      "bytes": 2450715,
+      "dimensions": [
+        "  pixelWidth: 1024",
+        "  pixelHeight: 1536"
+      ]
+    },
+    {
+      "file": "public/assets/aistudio/Playful_Secret_Santa_Invitation-4__1__b9150f29.png",
+      "bytes": 2450715,
+      "dimensions": [
+        "  pixelWidth: 1024",
+        "  pixelHeight: 1536"
+      ]
+    },
+    {
+      "file": "public/assets/aistudio/Chocolatey_Secret_Santa_App_UI_Montage-1__1__27f0e94b.png",
+      "bytes": 2371527,
+      "dimensions": [
+        "  pixelWidth: 1024",
+        "  pixelHeight: 1536"
+      ]
+    },
+    {
+      "file": "public/assets/aistudio/Chocolatey_Secret_Santa_App_UI_Montage-1_27f0e94b.png",
+      "bytes": 2371527,
+      "dimensions": [
+        "  pixelWidth: 1024",
+        "  pixelHeight: 1536"
+      ]
+    },
+    {
+      "file": "public/assets/aistudio/Festive_Secret_Santa_App_Journey-6__1__6265ab14.png",
+      "bytes": 2344033,
+      "dimensions": [
+        "  pixelWidth: 1536",
+        "  pixelHeight: 1024"
+      ]
+    },
+    {
+      "file": "public/assets/aistudio/Festive_Secret_Santa_App_Journey-6_6265ab14.png",
+      "bytes": 2344033,
+      "dimensions": [
+        "  pixelWidth: 1536",
+        "  pixelHeight: 1024"
+      ]
+    },
+    {
+      "file": "public/assets/aistudio/Desi_Santa_Secret_Santa_Loading_Screen-2_548f27ac.png",
+      "bytes": 2341092,
+      "dimensions": [
+        "  pixelWidth: 1536",
+        "  pixelHeight: 1024"
+      ]
+    },
+    {
+      "file": "public/assets/aistudio/Chocolate-Themed_Secret_Santa_Reveal-5__1__bf9ca1b1.png",
+      "bytes": 2291513,
+      "dimensions": [
+        "  pixelWidth: 941",
+        "  pixelHeight: 1672"
+      ]
+    },
+    {
+      "file": "public/assets/aistudio/Chocolate-Themed_Secret_Santa_Reveal-5_bf9ca1b1.png",
+      "bytes": 2291513,
+      "dimensions": [
+        "  pixelWidth: 941",
+        "  pixelHeight: 1672"
+      ]
+    },
+    {
+      "file": "public/assets/aistudio/ChatGPT_Image_Nov_26__2026__01_15_32_AM-3_ccdad6b4.png",
+      "bytes": 2271051,
+      "dimensions": [
+        "  pixelWidth: 941",
+        "  pixelHeight: 1672"
+      ]
+    },
+    {
+      "file": "public/assets/aistudio/ChatGPT_Image_Nov_26__2026__01_15_34_AM-6_bd379b8b.png",
+      "bytes": 2267974,
+      "dimensions": [
+        "  pixelWidth: 941",
+        "  pixelHeight: 1672"
+      ]
+    },
+    {
+      "file": "public/assets/aistudio/Chocolate_Secret_Santa_App_Interface-2__1__bf9e5cf7.png",
+      "bytes": 2233584,
+      "dimensions": [
+        "  pixelWidth: 1024",
+        "  pixelHeight: 1536"
+      ]
+    }
+  ]
+}

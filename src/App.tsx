@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useState} from "react";
+import {lazy, Suspense, useCallback, useEffect, useState} from "react";
 import {AnimatePresence, motion} from "motion/react";
 import {Home, Shield, Sparkles, Users, Volume2, VolumeX} from "lucide-react";
 import {
@@ -22,6 +22,7 @@ import {generateSecureTokenHex, sha256Hex} from "./utils/crypto";
 import {playPopSound, setSoundMuted} from "./utils/sound";
 import {ErrorBoundary} from "./components/common/ErrorBoundary";
 import {DesiSantaLoader} from "./components/loading/DesiSantaLoader";
+import {THEME_CONFIGS} from "./components/themes/ThemeConfig";
 import {ThemeBackdrop} from "./components/themes/ThemeBackdrop";
 import {ThemeCarousel} from "./components/themes/ThemeCarousel";
 import {InvitationScreen} from "./features/invitation/InvitationScreen";
@@ -29,9 +30,10 @@ import {StartScreen} from "./features/start/StartScreen";
 import {JoinQuestionScreen} from "./features/participation/JoinQuestionScreen";
 import {AvatarScreen} from "./features/avatars/AvatarScreen";
 import {DetailsScreen} from "./features/onboarding/DetailsScreen";
-import {CountdownAndRevealHub} from "./features/countdown/CountdownAndRevealHub";
-import {AdminDashboard} from "./features/admin/AdminDashboard";
-import {GoldenWorldOverlay} from "./components/secret/GoldenWorldOverlay";
+const loadRevealHub = () => import("./features/countdown/CountdownAndRevealHub").then(module => ({default: module.CountdownAndRevealHub}));
+const CountdownAndRevealHub = lazy(loadRevealHub);
+const AdminDashboard = lazy(() => import("./features/admin/AdminDashboard").then(module => ({default: module.AdminDashboard})));
+const GoldenWorldOverlay = lazy(() => import("./components/secret/GoldenWorldOverlay").then(module => ({default: module.GoldenWorldOverlay})));
 import {
   openGoldenSecretEnvelope,
   readSandboxGoldenCrown,
@@ -46,7 +48,7 @@ import {
   saveParticipantGroupSession,
   upsertGroupMembership,
 } from "./services/rbacService";
-import {MyChristmasGroupsModal} from "./features/groups/MyChristmasGroupsModal";
+const MyChristmasGroupsModal = lazy(() => import("./features/groups/MyChristmasGroupsModal").then(module => ({default: module.MyChristmasGroupsModal})));
 
 const THEME_PREF_KEY = "ss_theme_pref_v1";
 const ACTIVE_GROUP_STORE = "ss_active_group_id_v2";
@@ -99,6 +101,17 @@ function readInitialTheme(): ThemeId {
 
 export default function App() {
   const [showLoader, setShowLoader] = useState(true);
+  useEffect(() => {
+    const updateVisibility = () => {
+      document.documentElement.toggleAttribute('data-page-hidden', document.hidden);
+    };
+    updateVisibility();
+    document.addEventListener('visibilitychange', updateVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', updateVisibility);
+      document.documentElement.removeAttribute('data-page-hidden');
+    };
+  }, []);
   const [theme, setTheme] = useState<ThemeId>(readInitialTheme);
   const [muted, setMuted] = useState(false);
   const [muteToggleTick, setMuteToggleTick] = useState(0);
@@ -552,6 +565,12 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    if (showLoader || step !== "invitation") return;
+    const image = new Image();
+    image.src = THEME_CONFIGS[theme].backdropImage;
+  }, [showLoader, step, theme]);
+
   const handleRedeemManualToken = async (rawToken: string) => {
     setInviteError(null);
     await handleParsedInvite({kind: "personal", token: rawToken});
@@ -563,6 +582,7 @@ export default function App() {
     hobbies: string[];
     amazonWishlistUrl?: string;
   }) => {
+    void loadRevealHub().catch(() => {});
     setSavingProfile(true);
     try {
       const key =
@@ -652,6 +672,7 @@ export default function App() {
 
   return (
     <ErrorBoundary>
+
       {/* Cinematic 3D Desi Santa on Indian Water Buffalo Loading Screen */}
       <AnimatePresence>
         {showLoader && (
@@ -951,19 +972,21 @@ export default function App() {
               )}
 
               {step === "hub" && participant && (
-                <CountdownAndRevealHub
-                  key='hub'
-                  theme={theme}
-                  event={event}
-                  participant={participant}
-                  isLiveFirestoreEvent={isLiveFirestoreEvent}
-                  activeTab={hubTab}
-                  onChangeTab={setHubTab}
-                  celebrateOnMount={justJoinedCelebration}
-                  onCelebrationComplete={() => setJustJoinedCelebration(false)}
-                  onEditDetails={() => setStep("details")}
-                  onOpenGoldenSecretEnvelope={handleOpenGoldenSecretEnvelope}
-                />
+                <Suspense key="CountdownAndRevealHub" fallback={<div role="status" className="w-full max-w-3xl mx-auto rounded-[28px] bg-slate-950/90 p-8 text-center text-white">Loading Santa’s workshop…</div>}>
+                  <CountdownAndRevealHub
+                    key='hub'
+                    theme={theme}
+                    event={event}
+                    participant={participant}
+                    isLiveFirestoreEvent={isLiveFirestoreEvent}
+                    activeTab={hubTab}
+                    onChangeTab={setHubTab}
+                    celebrateOnMount={justJoinedCelebration}
+                    onCelebrationComplete={() => setJustJoinedCelebration(false)}
+                    onEditDetails={() => setStep("details")}
+                    onOpenGoldenSecretEnvelope={handleOpenGoldenSecretEnvelope}
+                  />
+                </Suspense>
               )}
             </AnimatePresence>
           </main>
@@ -974,42 +997,48 @@ export default function App() {
       )}
 
       {/* The 1% Santa Secret — Full-Website Hidden Golden Christmas World Transformation */}
-      {participant && (
-        <GoldenWorldOverlay
-          active={goldenWorldActive}
-          participantName={participant.name}
-          participantAvatarId={participant.avatarId}
-          onDismiss={() => setGoldenWorldActive(false)}
-        />
+      {participant && goldenWorldActive && (
+        <Suspense key="GoldenWorldOverlay" fallback={<div role="status" className="fixed inset-0 z-50 bg-slate-950/80 flex items-center justify-center p-6 text-white">Loading Santa’s workshop…</div>}>
+          <GoldenWorldOverlay
+            active={goldenWorldActive}
+            participantName={participant.name}
+            participantAvatarId={participant.avatarId}
+            onDismiss={() => setGoldenWorldActive(false)}
+          />
+        </Suspense>
       )}
 
       {/* My Christmas Groups Multi-Group Switcher Modal */}
       {showMyGroups && (
-        <MyChristmasGroupsModal
-          activeGroupId={activeGroupId}
-          savedGroups={savedGroups}
-          currentUserId={auth.currentUser?.uid || ""}
-          currentParticipantName={participant?.name || ""}
-          onSelectGroup={(groupId) => {
-            void loadGroupSession(groupId);
-          }}
-          onJoinViaParsedInvite={handleParsedInvite}
-          onGroupsChanged={() => setSavedGroups(readSavedParticipantGroups())}
-          onClose={() => setShowMyGroups(false)}
-        />
+        <Suspense key="MyChristmasGroupsModal" fallback={<div role="status" className="fixed inset-0 z-50 bg-slate-950/80 flex items-center justify-center p-6 text-white">Loading Santa’s workshop…</div>}>
+          <MyChristmasGroupsModal
+            activeGroupId={activeGroupId}
+            savedGroups={savedGroups}
+            currentUserId={auth.currentUser?.uid || ""}
+            currentParticipantName={participant?.name || ""}
+            onSelectGroup={(groupId) => {
+              void loadGroupSession(groupId);
+            }}
+            onJoinViaParsedInvite={handleParsedInvite}
+            onGroupsChanged={() => setSavedGroups(readSavedParticipantGroups())}
+            onClose={() => setShowMyGroups(false)}
+          />
+        </Suspense>
       )}
 
       {/* Role-Aware Admin (Supreme Santa) & Organiser (Head Elf) Console Modal */}
       {showAdmin && (
-        <AdminDashboard
-          event={event}
-          isLiveEvent={isLiveFirestoreEvent}
-          onClose={() => setShowAdmin(false)}
-          onEventUpdated={refreshEvent}
-          onSelectActiveGroup={(groupId) => {
-            void loadGroupSession(groupId);
-          }}
-        />
+        <Suspense key="AdminDashboard" fallback={<div role="status" className="fixed inset-0 z-50 bg-slate-950/80 flex items-center justify-center p-6 text-white">Loading Santa’s workshop…</div>}>
+          <AdminDashboard
+            event={event}
+            isLiveEvent={isLiveFirestoreEvent}
+            onClose={() => setShowAdmin(false)}
+            onEventUpdated={refreshEvent}
+            onSelectActiveGroup={(groupId) => {
+              void loadGroupSession(groupId);
+            }}
+          />
+        </Suspense>
       )}
     </ErrorBoundary>
   );

@@ -4,6 +4,15 @@ import {ChevronLeft, ChevronRight} from "lucide-react";
 import {ThemeId} from "../../types/secretSanta";
 import {THEME_CONFIGS, THEME_ORDER} from "./ThemeConfig";
 import {playPopSound} from "../../utils/sound";
+import santaThemeImage from "../../assets/images/theme-buttons/santa.webp";
+import chocolateThemeImage from "../../assets/images/theme-buttons/chocolate.webp";
+import funnyThemeImage from "../../assets/images/theme-buttons/funny.webp";
+
+const THEME_IMAGES: Record<ThemeId, string> = {
+  santa: santaThemeImage,
+  chocolate: chocolateThemeImage,
+  funny: funnyThemeImage,
+};
 
 interface ThemeCarouselProps {
   theme: ThemeId;
@@ -94,12 +103,16 @@ export const ThemeCarousel: React.FC<ThemeCarouselProps> = ({
                     : "bg-white/15 hover:bg-white/25 border border-white/25"
               }`}
             >
-              <span
-                className='text-2xl sm:text-[26px] leading-none'
+              <img
+                src={THEME_IMAGES[id]}
+                alt=''
+                width={192}
+                height={192}
+                decoding='async'
+                draggable={false}
+                className='w-full h-full rounded-full object-cover'
                 aria-hidden='true'
-              >
-                {item.emoji}
-              </span>
+              />
               {isSelected && (
                 <motion.span
                   layoutId='active-theme-bar'
