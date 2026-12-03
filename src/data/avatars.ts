@@ -1,6 +1,6 @@
 import {AvatarDefinition} from "../types/secretSanta";
 
-export const AVATARS: AvatarDefinition[] = [
+const ORIGINAL_AVATARS: AvatarDefinition[] = [
   {
     id: "santa-hat-girl",
     name: "Santa Hat",
@@ -263,6 +263,7 @@ export const AVATARS: AvatarDefinition[] = [
   },
   {
     id: "gingerbread-joy",
+    mascot: "gingerbread",
     name: "Gingerbread Buddy",
     category: "neutral",
     bgFrom: "#fed7aa",
@@ -277,6 +278,78 @@ export const AVATARS: AvatarDefinition[] = [
   },
 ];
 
-export function getAvatarById(id: string): AvatarDefinition {
-  return AVATARS.find((a) => a.id === id) || AVATARS[0];
+// Existing IDs and names stay stable. Appearance categories are not user gender.
+const refinements: Record<string, Partial<AvatarDefinition>> = {
+  'winter-scarf-girl': { hatStyle: 'none', hasGlasses: true, scarfColor: '#f0dfca' },
+  'green-beanie-boy': { hatColor: '#30944c', outfit: 'jacket' },
+  'bearded-cozy-boy': { outfit: 'jacket' },
+  'santa-glasses-boy': { outfit: 'hoodie' },
+  'rudolph-antlers-boy': { scarfColor: '#d83039', sweaterColor: '#c62539' },
+  'penguin-hoodie': { category: 'male' },
+  'winter-gamer': { category: 'male', outfit: 'hoodie' },
+  'snow-explorer-goggles': { category: 'male', outfit: 'jacket', sweaterColor: '#a96833' },
+};
+const original = ORIGINAL_AVATARS.map(a => ({ ...a, ...refinements[a.id] }));
+const palette = [ ['#eee3ff','#cbb9f0'], ['#ffe5ee','#ebc8ec'], ['#fff0dc','#ead8f2'], ['#e2f5ed','#badbdc'] ];
+function human(id: string, name: string, category: AvatarDefinition['category'], details: Partial<AvatarDefinition>): AvatarDefinition {
+  const colors = palette[Number(id.slice(-2)) % palette.length];
+  return { id, name, category, bgFrom: colors[0], bgTo: colors[1], skin: '#f2be98', hairColor: '#513020', hairStyle: category === 'female' ? 'long' : 'curly', hatStyle: 'none', sweaterColor: '#c92d43', expression: 'happy', ...details };
 }
+const additions: AvatarDefinition[] = [
+  human('female-02', 'Ribbon Reindeer', 'female', { hatStyle: 'antlers', ribbon: true, sweaterColor: '#25844a', expression: 'excited' }),
+  human('female-04', 'Heart Beret', 'female', { hairStyle: 'braids', hatStyle: 'beret', hatColor: '#ebcfad', sweaterColor: '#f3e7d3' }),
+  human('female-08', 'Golden Slopes', 'female', { hairStyle: 'curly', hatStyle: 'goggles', scarfColor: '#efbd32', sweaterColor: '#9e633b', expression: 'wink' }),
+  human('female-10', 'Snow Kitten', 'female', { hatStyle: 'cat-hood', sweaterColor: '#fff0de', hairColor: '#67452e' }),
+  human('female-11', 'Tartan Belle', 'female', { hatStyle: 'plaid-beret', hatColor: '#cf3145', scarfColor: '#c72f3b', expression: 'wink' }),
+  human('female-12', 'Ribbon Reader', 'female', { hatStyle: 'earmuffs', hasGlasses: true, ribbon: true, scarfColor: '#eee0c8', hairColor: '#39222b', expression: 'cozy' }),
+  human('female-13', 'Scarlet Bow', 'female', { hatStyle: 'bow', hairColor: '#633329', expression: 'excited' }),
+  human('female-15', 'Honey Bear', 'female', { hatStyle: 'bear-hood', hairStyle: 'braids', sweaterColor: '#eed0ad', skin: '#cd916c' }),
+  human('female-16', 'Jingle Belle', 'female', { hatStyle: 'elf', sweaterColor: '#26984b', expression: 'wink' }),
+  human('female-18', 'Star DJ', 'female', { hatStyle: 'headphones', sweaterColor: '#f4bb35', outfit: 'hoodie', hairColor: '#653229', expression: 'excited' }),
+  human('female-19', 'Snow Blossom', 'female', { hatStyle: 'snow-hood', scarfColor: '#adc8df', sweaterColor: '#f0e5dc', hairColor: '#8a4a2e' }),
+  human('female-20', 'Starlight', 'female', { hatStyle: 'star-glasses', sweaterColor: '#533333', expression: 'wink' }),
+  human('male-03', 'Reindeer Cub', 'male', { hatStyle: 'reindeer', scarfColor: '#efe0cd', sweaterColor: '#a7784c', hairColor: '#6b3a23' }),
+  human('male-09', 'Snowfall Santa', 'male', { hatStyle: 'santa', scarfColor: '#f0dfca', expression: 'excited' }),
+  human('male-13', 'Pine Pom', 'male', { hatStyle: 'beanie', hatColor: '#ead5b6', scarfColor: '#38874a', sweaterColor: '#6b9157', skin: '#ce926c' }),
+  human('male-14', 'Bellkeeper', 'male', { hatStyle: 'elf', sweaterColor: '#2b9550', expression: 'excited' }),
+  human('male-15', 'Little Saint Nick', 'male', { hatStyle: 'santa', hasBeard: true, beardColor: '#fff0df', hairColor: '#e8d8ca', expression: 'happy' }),
+  human('male-16', 'Frost Rider', 'male', { hatStyle: 'goggles', outfit: 'jacket', sweaterColor: '#b27c47', scarfColor: '#91acc4', expression: 'wink' }),
+  human('male-17', 'Jingle Hood', 'male', { hatStyle: 'reindeer', hairStyle: 'short', scarfColor: '#fff1d7', sweaterColor: '#be8d58', expression: 'excited' }),
+  human('male-18', 'Winter Scholar', 'male', { hatStyle: 'earmuffs', hasGlasses: true, scarfColor: '#f4e8d5', hairColor: '#302127', expression: 'cozy' }),
+  human('male-19', 'Evergreen Trek', 'male', { hatStyle: 'beanie', hatColor: '#3b9451', outfit: 'jacket', sweaterColor: '#79828c', hairStyle: 'short', expression: 'wink' }),
+  human('male-20', 'Christmas Cheer', 'male', { hatStyle: 'santa', scarfColor: '#dd3740', hairColor: '#754228', expression: 'excited' }),
+];
+const mascots: [string, string, NonNullable<AvatarDefinition['mascot']>, string, string?][] = [
+  ['neutral-02','Peppermint Penguin','penguin','#333646'],
+  ['neutral-03','Baby Rudolph','reindeer','#c98d53'],
+  ['neutral-04','Holly Snowman','snowman','#3b3047'],
+  ['neutral-05','Polar Cuddle','bear','#fff0df'],
+  ['neutral-06','Cinnamon Fox','fox','#f19935','#31823c'],
+  ['neutral-07','Midnight Kitten','cat','#45343e'],
+  ['neutral-08','Snow Bunny','bunny','#fff0e0','#e35d92'],
+  ['neutral-09','Cocoa Cloud','cocoa','#8c472c'],
+  ['neutral-10','Chocolate Chip','cookie','#e7ab62'],
+  ['neutral-11','Little Evergreen','tree','#4fa347'],
+  ['neutral-12','Gift of Joy','gift','#edbe49'],
+  ['neutral-13','Dino Snuggles','dinosaur','#f0bd92','#75a441'],
+  ['neutral-14','Jingle Bot','robot','#bfc9db'],
+  ['neutral-15','Snow Spirit','ghost','#fff1e9'],
+  ['neutral-16','Ember Dragon','dragon','#ed694a'],
+  ['neutral-17','Wishing Star','star','#f8cf48'],
+  ['neutral-18','Cloud Nine','cloud','#fff3ee','#df6292'],
+  ['neutral-19','Cozy Capybara','capybara','#bd875c'],
+];
+const newMascots = mascots.map(([id,name,mascot,skin,scarfColor]) => human(id,name,'neutral', {
+  mascot, skin, scarfColor: scarfColor || '#d72c42', hairColor: '#7b432c', hairStyle: 'none',
+  crownPlacement: ['bunny','tree'].includes(mascot) ? { x: 36, y: 5, scale: .65, rotation: 9 } : mascot === 'cocoa' ? { x: 7, y: 3, scale: .85 } : { x: 6, y: 0, scale: .9 },
+}));
+// Reference order within each category; only stable IDs are persisted.
+const displayOrder = [
+  'santa-hat-girl','female-02','earmuffs-bookworm','female-04','beanie-queen','star-buns-girl','holly-princess','female-08','reindeer-hoodie-girl','female-10','female-11','female-12','female-13','winter-scarf-girl','female-15','female-16','festive-hijab-girl','female-18','female-19','female-20',
+  'holiday-nerd-boy','santa-scarf-boy','male-03','green-beanie-boy','bearded-cozy-boy','santa-glasses-boy','penguin-hoodie','snow-explorer-goggles','male-09','winter-gamer','rudolph-antlers-boy','ugly-sweater-boy','male-13','male-14','male-15','male-16','male-17','male-18','male-19','male-20',
+  'gingerbread-joy', ...mascots.map(([id]) => id), 'elf-mischief',
+];
+export const AVATARS: AvatarDefinition[] = [...original, ...additions, ...newMascots].sort((a,b) => displayOrder.indexOf(a.id)-displayOrder.indexOf(b.id));
+const AVATAR_BY_ID = new Map(AVATARS.map(a => [a.id, a]));
+export function isAvatarId(id: string): boolean { return AVATAR_BY_ID.has(id); }
+export function getAvatarById(id: string): AvatarDefinition { return AVATAR_BY_ID.get(id) || AVATARS[0]; }

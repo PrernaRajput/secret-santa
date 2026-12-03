@@ -462,7 +462,7 @@ export const MyChristmasGroupsModal: React.FC<MyChristmasGroupsModalProps> = ({
               <button
                 type="submit"
                 disabled={busy}
-                className="min-h-[44px] px-5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-bold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                className="snow-button min-h-[44px] px-5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-bold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
               >
                 <Check className="w-4 h-4" />
                 {busy ? 'Checking Link...' : 'Open Secret Santa Group'}

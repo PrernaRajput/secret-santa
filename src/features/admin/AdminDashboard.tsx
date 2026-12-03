@@ -948,7 +948,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <button
                 type='button'
                 onClick={onClose}
-                className='px-5 py-2.5 rounded-xl bg-rose-600 text-white text-sm font-semibold cursor-pointer'
+                className='snow-button px-5 py-2.5 rounded-xl bg-rose-600 text-white text-sm font-semibold cursor-pointer'
               >
                 Back to Secret Santa
               </button>
@@ -1321,7 +1321,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <button
                     type='submit'
                     disabled={busy}
-                    className='min-h-[46px] px-6 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-sm cursor-pointer disabled:opacity-60'
+                    className='snow-button min-h-[46px] px-6 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-sm cursor-pointer disabled:opacity-60'
                   >
                     {busy
                       ? "Saving..."
@@ -1608,7 +1608,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <button
                     type='submit'
                     disabled={busy}
-                    className='min-h-[46px] px-6 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-sm cursor-pointer disabled:opacity-60'
+                    className='snow-button min-h-[46px] px-6 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-sm cursor-pointer disabled:opacity-60'
                   >
                     {busy ? "Saving..." : "Save Budget & Workshop Settings"}
                   </button>

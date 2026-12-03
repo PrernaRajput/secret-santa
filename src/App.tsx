@@ -28,6 +28,7 @@ import {ThemeCarousel} from "./components/themes/ThemeCarousel";
 import {InvitationScreen} from "./features/invitation/InvitationScreen";
 import {StartScreen} from "./features/start/StartScreen";
 import {JoinQuestionScreen} from "./features/participation/JoinQuestionScreen";
+import {isAvatarId} from "./data/avatars";
 import {AvatarScreen} from "./features/avatars/AvatarScreen";
 import {DetailsScreen} from "./features/onboarding/DetailsScreen";
 const loadRevealHub = () => import("./features/countdown/CountdownAndRevealHub").then(module => ({default: module.CountdownAndRevealHub}));
@@ -576,12 +577,45 @@ export default function App() {
     await handleParsedInvite({kind: "personal", token: rawToken});
   };
 
+  // Save the appearance choice independently of the optional style filter.
+  useEffect(() => {
+    if (step !== "avatar") return;
+    try {
+      const draftAvatar = window.sessionStorage.getItem(`santa-avatar:${event.id}:${participantKey || 'draft'}`);
+      if (draftAvatar && isAvatarId(draftAvatar)) setSelectedAvatarId(draftAvatar);
+    } catch { /* Storage may be disabled; the in-memory selection still works. */ }
+  }, [step, event.id, participantKey]);
+
+  const handleSaveAvatar = async () => {
+    if (!isAvatarId(selectedAvatarId)) throw new Error("Choose a valid avatar");
+    // New participants are persisted with their completed details below. Existing
+    // participants use the same profile API; no gender is inferred from the artwork.
+    if (participant && participantKey && isLiveFirestoreEvent) {
+      await saveParticipantProfile(participantKey, {
+        eventId: event.id, invitationHash, name: participant.name,
+        address: participant.address, hobbies: participant.hobbies,
+        amazonWishlistUrl: participant.amazonWishlistUrl,
+        avatarId: selectedAvatarId, genderPreference: participant.genderPreference,
+        selectedTheme: theme, hasJoined: participant.hasJoined,
+      });
+    }
+    if (participant) {
+      const updated = { ...participant, avatarId: selectedAvatarId };
+      setParticipant(updated);
+      try { window.sessionStorage.setItem(groupDraftStore(event.id), JSON.stringify(updated)); } catch { /* optional cache */ }
+    }
+    try {
+      window.sessionStorage.setItem(`santa-avatar:${event.id}:${participantKey || 'draft'}`, selectedAvatarId);
+    } catch { /* optional cache */ }
+  };
+
   const handleSaveDetails = async (formData: {
     name: string;
     address: ParticipantAddress;
     hobbies: string[];
     amazonWishlistUrl?: string;
   }) => {
+    if (!isAvatarId(selectedAvatarId)) throw new Error("Choose a valid avatar");
     void loadRevealHub().catch(() => {});
     setSavingProfile(true);
     try {
@@ -607,7 +641,7 @@ export default function App() {
         hobbies: formData.hobbies,
         amazonWishlistUrl: formData.amazonWishlistUrl || "",
         avatarId: selectedAvatarId,
-        genderPreference: genderFilter,
+        genderPreference: participant?.genderPreference || "all",
         selectedTheme: theme,
         hasJoined: true,
       };
@@ -696,8 +730,8 @@ export default function App() {
       ) : (
         /* Full 3-Theme Animated Secret Santa World (briefly gilded during The 1% Santa Secret) */
         <div
-          data-contained-scroll={step === "details" || step === "hub" ? "true" : undefined}
-          className={`relative ${step === "details" || step === "hub" ? "h-dvh overflow-hidden" : "min-h-screen"} w-full flex flex-col transition-[filter] duration-700 ${
+          data-contained-scroll={step === "details" || step === "hub" || step === "avatar" ? "true" : undefined}
+          className={`relative ${step === "details" || step === "hub" || step === "avatar" ? "h-dvh overflow-hidden" : "min-h-screen"} w-full flex flex-col transition-[filter] duration-700 ${
             goldenWorldActive ? "sepia-[0.55] saturate-150 brightness-105" : ""
           }`}
         >
@@ -763,34 +797,7 @@ export default function App() {
                   Workshop
                 </button>
               </nav>
-            ) : (
-              <nav
-                aria-label='Progress'
-                className='hidden sm:flex items-center gap-4 text-xs font-semibold text-white/85'
-              >
-                {[
-                  {id: "start", label: "Start"},
-                  {id: "join", label: "Join"},
-                  {id: "avatar", label: "Avatar"},
-                  {id: "details", label: "Details"},
-                  {id: "hub", label: "Reveal"},
-                ].map((item) => {
-                  const active = step === item.id;
-                  return (
-                    <span
-                      key={item.id}
-                      className={`whitespace-nowrap transition-opacity ${
-                        active
-                          ? "text-amber-200 underline underline-offset-4 decoration-2"
-                          : "opacity-70"
-                      }`}
-                    >
-                      {item.label}
-                    </span>
-                  );
-                })}
-              </nav>
-            )}
+            ) : null}
 
             <div className='flex items-center gap-2 shrink-0'>
               <div className='relative flex items-center justify-center'>
@@ -952,6 +959,7 @@ export default function App() {
                   hasGoldenCrown={Boolean(participant?.hasGoldenDetectiveCrown)}
                   onSelectAvatar={setSelectedAvatarId}
                   onChangeGenderFilter={setGenderFilter}
+                  onSave={handleSaveAvatar}
                   onContinue={() => setStep("details")}
                 />
               )}

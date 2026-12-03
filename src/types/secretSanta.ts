@@ -159,10 +159,18 @@ export interface PublicRosterEntry {
   avatarId: string;
 }
 
+export type AvatarCategory = 'female' | 'male' | 'neutral';
+export type MascotKind = 'gingerbread' | 'penguin' | 'reindeer' | 'snowman' | 'bear' | 'fox' | 'cat' | 'bunny' | 'cocoa' | 'cookie' | 'tree' | 'gift' | 'dinosaur' | 'robot' | 'ghost' | 'dragon' | 'star' | 'cloud' | 'capybara';
 export interface AvatarDefinition {
   id: string;
   name: string;
-  category: 'female' | 'male' | 'neutral';
+  category: AvatarCategory;
+  mascot?: MascotKind;
+  crownPlacement?: { x: number; y: number; scale: number; rotation?: number };
+  outfit?: 'jacket' | 'hoodie' | 'knit';
+  hatColor?: string;
+  beardColor?: string;
+  ribbon?: boolean;
   bgFrom: string;
   bgTo: string;
   skin: string;
@@ -183,6 +191,12 @@ export interface AvatarDefinition {
     | 'buns'
     | 'gingerbread'
     | 'snowman'
+    | 'beret'
+    | 'plaid-beret'
+    | 'cat-hood'
+    | 'bear-hood'
+    | 'snow-hood'
+    | 'star-glasses'
     | 'none';
   sweaterColor: string;
   scarfColor?: string;

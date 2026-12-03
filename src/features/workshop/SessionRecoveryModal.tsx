@@ -123,7 +123,7 @@ export const SessionRecoveryModal: React.FC<SessionRecoveryModalProps> = ({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="w-full min-h-[44px] rounded-full bg-rose-600 hover:bg-rose-500 text-white font-display font-bold text-sm cursor-pointer"
+                  className="snow-button w-full min-h-[44px] rounded-full bg-rose-600 hover:bg-rose-500 text-white font-display font-bold text-sm cursor-pointer"
                 >
                   Back to Invitation Gate
                 </button>
@@ -188,7 +188,7 @@ export const SessionRecoveryModal: React.FC<SessionRecoveryModalProps> = ({
                 <button
                   type="submit"
                   disabled={submitting || !requestedName.trim()}
-                  className="w-full min-h-[46px] rounded-full bg-rose-600 hover:bg-rose-500 text-white font-display font-bold text-sm cursor-pointer disabled:opacity-50"
+                  className="snow-button w-full min-h-[46px] rounded-full bg-rose-600 hover:bg-rose-500 text-white font-display font-bold text-sm cursor-pointer disabled:opacity-50"
                 >
                   {submitting ? 'Filing Request...' : 'Request Recovery Link 🔑'}
                 </button>
