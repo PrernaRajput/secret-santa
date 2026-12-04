@@ -1,4 +1,4 @@
-import React, {useState} from "react";
+import React, {useState, useRef, useLayoutEffect, useContext, createContext} from "react";
 import {motion, AnimatePresence} from "motion/react";
 import {ArrowRight, MapPin, Plus, User, X, AlertCircle} from "lucide-react";
 import {
@@ -13,6 +13,26 @@ import {
 import {HOBBY_OPTIONS} from "../../data/hobbies";
 import {participantFormSchema} from "../../utils/addressParser";
 import {playPopSound} from "../../utils/sound";
+
+const ErrorContext = createContext<Record<string, string>>({});
+const FIELD_PATHS: Record<string, string> = {
+  'santa-full-name': 'name', 'addr-line1': 'address.line1',
+  'addr-line2': 'address.line2', 'addr-landmark': 'address.landmark',
+  'addr-city': 'address.city', 'addr-state': 'address.state',
+  'addr-pin': 'address.postalCode', 'addr-phone': 'address.phone',
+  'amazon-wishlist': 'amazonWishlistUrl', 'custom-hobby': 'hobbies',
+};
+function DetailsInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
+  const errors = useContext(ErrorContext);
+  const error = errors[FIELD_PATHS[props.id || '']];
+  const errorId = `${props.id}-error`;
+  return <div className="min-w-0 flex-1">
+    <input {...props} aria-invalid={error ? true : undefined}
+      aria-describedby={[props['aria-describedby'], error ? errorId : ''].filter(Boolean).join(' ') || undefined}
+      className={`w-full ${props.className || ''} ${error ? '!border-rose-600 !ring-rose-500' : ''}`} />
+    {error && <p id={errorId} className="mt-1 text-xs font-medium text-rose-700">{error}</p>}
+  </div>;
+}
 
 interface DetailsScreenProps {
   theme: ThemeId;
@@ -47,6 +67,30 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
   const [customHobby, setCustomHobby] = useState("");
   const [hobbyToast, setHobbyToast] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [submitted, setSubmitted] = useState(false);
+  const [errorAttempt, setErrorAttempt] = useState(0);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const headingRef = useRef<HTMLDivElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const validation = participantFormSchema.safeParse({name, address, hobbies, amazonWishlistUrl});
+  const fieldErrors: Record<string, string> = {};
+  if (submitted && !validation.success) {
+    for (const issue of validation.error.issues) {
+      const path = issue.path[0] === 'hobbies' ? 'hobbies' : issue.path.join('.');
+      fieldErrors[path] ||= issue.message;
+    }
+  }
+  useLayoutEffect(() => {
+    if (!errorAttempt) return;
+    const card = cardRef.current;
+    const target = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-submit-error]');
+    if (!card || !target) return;
+    target.focus({preventScroll: true});
+    card.scrollTo({
+      top: card.scrollTop + target.getBoundingClientRect().top - card.getBoundingClientRect().top - (headingRef.current?.offsetHeight || 0) - 24,
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+    });
+  }, [errorAttempt]);
 
   const showMaxHobbyToast = () => {
     setHobbyToast("Whoa! Santa only has room for 5 clues! 🎅");
@@ -100,6 +144,8 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
+    setSubmitted(true);
     setFormError(null);
     const result = participantFormSchema.safeParse({
       name,
@@ -108,12 +154,15 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
       amazonWishlistUrl,
     });
     if (!result.success) {
-      setFormError(
-        result.error.issues[0]?.message || "Please check your details.",
-      );
+      setErrorAttempt(attempt => attempt + 1);
       return;
     }
-    await onSubmit(result.data);
+    try {
+      await onSubmit(result.data);
+    } catch {
+      setFormError('Your details could not be saved. Please try again.');
+      setErrorAttempt(attempt => attempt + 1);
+    }
   };
 
   const isPresetHobby = (val: string) =>
@@ -135,17 +184,23 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
         </div>
 
         <div
+          ref={cardRef}
           className={`w-full flex-1 min-h-0 rounded-[28px] overflow-y-auto overscroll-contain -mt-3 ${cfg.cardClass}`}
         >
           <ThemeCardTrim theme={theme} />
 
+          <ErrorContext.Provider value={fieldErrors}>
           <form
+            ref={formRef}
             onSubmit={handleSubmit}
             className='p-5 sm:p-8 space-y-7'
             noValidate
           >
+            <p role="status" className="sr-only">
+              {submitted && Object.keys(fieldErrors).length > 0 ? `Please correct ${Object.keys(fieldErrors).length} fields below.` : ''}
+            </p>
             {/* Header */}
-            <div className='text-center space-y-1'>
+            <div ref={headingRef} className={`sticky top-0 z-20 -mx-5 sm:-mx-8 px-5 sm:px-8 py-4 text-center space-y-1 border-b border-black/10 shadow-sm ${theme === 'chocolate' ? 'bg-[#fdf3e3]' : theme === 'funny' ? 'bg-[#fffaf0]' : 'bg-[#F0EFF4]'}`}>
               <h1
                 className={`font-display text-3xl sm:text-4xl font-bold ${cfg.cardText}`}
               >
@@ -167,7 +222,7 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
                   <User className='w-4 h-4' />
                   Full Name *
                 </label>
-                <input
+                <DetailsInput
                   id='santa-full-name'
                   type='text'
                   required
@@ -197,7 +252,7 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
                   >
                     House / Flat / Building / Street *
                   </label>
-                  <input
+                  <DetailsInput
                     id='addr-line1'
                     type='text'
                     required
@@ -218,7 +273,7 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
                   >
                     Area / Colony / Sector
                   </label>
-                  <input
+                  <DetailsInput
                     id='addr-line2'
                     type='text'
                     maxLength={200}
@@ -238,7 +293,7 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
                   >
                     Landmark
                   </label>
-                  <input
+                  <DetailsInput
                     id='addr-landmark'
                     type='text'
                     maxLength={120}
@@ -258,7 +313,7 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
                   >
                     City *
                   </label>
-                  <input
+                  <DetailsInput
                     id='addr-city'
                     type='text'
                     required
@@ -279,7 +334,7 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
                   >
                     State *
                   </label>
-                  <input
+                  <DetailsInput
                     id='addr-state'
                     type='text'
                     required
@@ -300,7 +355,7 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
                   >
                     PIN Code *
                   </label>
-                  <input
+                  <DetailsInput
                     id='addr-pin'
                     type='text'
                     inputMode='numeric'
@@ -322,7 +377,7 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
                   >
                     Delivery Phone *
                   </label>
-                  <input
+                  <DetailsInput
                     id='addr-phone'
                     type='tel'
                     required
@@ -342,7 +397,7 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
               <label htmlFor='amazon-wishlist' className={`block text-sm font-semibold ${cfg.cardText}`}>
                 Amazon wishlist link (optional)
               </label>
-              <input
+              <DetailsInput
                 id='amazon-wishlist'
                 type='url'
                 inputMode='url'
@@ -353,7 +408,7 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
                 aria-describedby='amazon-wishlist-help'
                 className={`w-full min-h-[44px] rounded-2xl border px-4 py-2 text-sm focus:outline-none focus:ring-2 ${cfg.inputClass}`}
               />
-              <p id='amazon-wishlist-help' className={`text-sm ${cfg.mutedText}`}>
+              <p id='amazon-wishlist-help' className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-950">
                 Share your wishlist with your Secret Santa. Use a link others can view, or leave this blank.
               </p>
             </div>
@@ -445,7 +500,8 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
 
               {/* Custom Hobby Input */}
               <div className='flex gap-2 pt-1'>
-                <input
+                <DetailsInput
+                  id="custom-hobby"
                   type='text'
                   maxLength={40}
                   value={customHobby}
@@ -475,7 +531,7 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
             </div>
 
             {formError && (
-              <div className='rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm text-rose-700 font-medium flex items-center gap-2'>
+              <div role="alert" data-submit-error tabIndex={-1} className='rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm text-rose-700 font-medium flex items-center gap-2'>
                 <AlertCircle className='w-4 h-4 shrink-0' />
                 <span>{formError}</span>
               </div>
@@ -495,6 +551,7 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
               </motion.button>
             </div>
           </form>
+          </ErrorContext.Provider>
         </div>
       </motion.section>
 
