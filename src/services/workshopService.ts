@@ -1846,7 +1846,7 @@ export async function submitSessionRecoveryRequest(params: {
 
   let requestId = `rec_${Date.now()}_${generateSecureTokenHex(6)}`;
   let genericMessage =
-    "Your request has been sent to the event organizer. Once they verify your identity, they'll send you a fresh one-time 24-hour recovery link.";
+    "Your request has been sent to the event organizer. Once they verify your identity, they'll send you a replacement personal invitation link!";
 
   try {
     const res = await fetch('/api/workshop/recovery-request', {
@@ -1875,14 +1875,21 @@ export async function submitSessionRecoveryRequest(params: {
     // Backend rate-limit helper unavailable; proceed directly to Firestore persistence
   }
 
+  const requestPayload = {
+    eventId: cleanEventId,
+    requestedName: cleanName,
+    verificationHint: cleanHint,
+    status: 'pending' as const,
+    createdAt: serverTimestamp(),
+  };
+
   try {
-    await setDoc(doc(db, 'recoveryRequests', requestId), {
-      eventId: cleanEventId,
-      requestedName: cleanName,
-      verificationHint: cleanHint,
-      status: 'pending',
-      createdAt: serverTimestamp(),
-    });
+    await setDoc(doc(db, 'recoveryRequests', requestId), requestPayload);
+    // Also mirror into group-scoped subcollection so Head Elf / Organiser managers see requests in their console
+    await setDoc(
+      doc(db, 'groups', cleanEventId, 'recoveryRequests', requestId),
+      requestPayload
+    ).catch(() => undefined);
   } catch (err) {
     console.error('Session recovery request write failed:', err);
     return {

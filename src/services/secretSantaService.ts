@@ -7,6 +7,7 @@ import {
   getDocs,
   onSnapshot,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   Timestamp,
@@ -322,24 +323,40 @@ export async function saveAdminEventConfig(
 export async function generatePersonalInvitation(
   eventId: string,
   label: string,
-  expiresInDays = 30
+  expiresInDays = 30,
+  createdBy = ''
 ): Promise<{ rawToken: string; tokenHash: string; inviteUrl: string }> {
   const rawToken = generateSecureTokenHex(32); // 256-bit cryptographically secure secret
   const tokenHash = await sha256Hex(rawToken);
   const path = `invitations/${tokenHash}`;
   const expiresAt = new Date(Date.now() + expiresInDays * 24 * 60 * 60 * 1000);
+  const cleanLabel = label.trim().slice(0, 100) || 'Secret Santa Guest';
+  const payload = {
+    eventId,
+    label: cleanLabel,
+    status: 'pending',
+    reusable: true,
+    participantKey: '',
+    createdBy: createdBy.trim().slice(0, 160),
+    rotatedFromHash: '',
+    isRecovery: false,
+    recoveryParticipantKey: '',
+    lastUsedAt: null,
+    revokedAt: null,
+    expiresAt: Timestamp.fromDate(expiresAt),
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
   try {
-    await setDoc(doc(db, 'invitations', tokenHash), {
-      eventId,
-      label: label.trim().slice(0, 100) || 'Secret Santa Guest',
-      status: 'pending',
-      participantKey: '',
-      isRecovery: false,
-      recoveryParticipantKey: '',
-      expiresAt: Timestamp.fromDate(expiresAt),
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
+    await setDoc(doc(db, 'invitations', tokenHash), payload);
+    try {
+      const grpSnap = await getDoc(doc(db, 'groups', eventId));
+      if (grpSnap.exists()) {
+        await setDoc(doc(db, 'groups', eventId, 'invitations', tokenHash), payload);
+      }
+    } catch {
+      // Optional mirror when event is managed as a multi-group document
+    }
     return {
       rawToken,
       tokenHash,
@@ -351,48 +368,68 @@ export async function generatePersonalInvitation(
 }
 
 /**
- * Feature 12: Admin-verified one-time 24-hour session recovery link.
- * Restores the participant's exact existing participantKey (preserving profile, dislikes, collectibles, and matches),
- * revokes any older active invitation for that participant, and writes an immutable audit entry.
+ * Rotates a participant's reusable personal invitation link, revoking the old token hash,
+ * binding the new 256-bit credential directly to the same participantKey, and preserving
+ * 100% of their profile, matches, dislikes, mailbox threads, and collectibles.
  */
-export async function issueRecoveryInvitation(params: {
+export async function rotatePersonalInvitation(params: {
   eventId: string;
   targetParticipant: ParticipantProfile;
   actorEmail: string;
   reasonNote: string;
   recoveryRequestId?: string;
+  expiresInDays?: number;
+  auditAction?: 'link_rotated' | 'recovery_issued';
 }): Promise<{ rawToken: string; tokenHash: string; inviteUrl: string; expiresAt: Date }> {
   const rawToken = generateSecureTokenHex(32);
   const tokenHash = await sha256Hex(rawToken);
-  const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours short-lived
+  const ttlDays = Math.max(1, Math.min(365, params.expiresInDays ?? 30));
+  const expiresAt = new Date(Date.now() + ttlDays * 24 * 60 * 60 * 1000);
   const auditId = `audit_${Date.now()}_${generateSecureTokenHex(4)}`;
-
   const targetEventId = params.targetParticipant.eventId || params.eventId;
+  const oldHash =
+    params.targetParticipant.invitationHash &&
+    /^[a-f0-9]{64}$/.test(params.targetParticipant.invitationHash)
+      ? params.targetParticipant.invitationHash
+      : '';
 
   try {
     const batch = writeBatch(db);
 
-    // Revoke previous invitation hash if present
-    if (params.targetParticipant.invitationHash && /^[a-f0-9]{64}$/.test(params.targetParticipant.invitationHash)) {
-      const oldInvRef = doc(db, 'invitations', params.targetParticipant.invitationHash);
+    if (oldHash && oldHash !== tokenHash) {
+      const oldInvRef = doc(db, 'invitations', oldHash);
       const oldInvSnap = await getDoc(oldInvRef);
       if (oldInvSnap.exists() && oldInvSnap.data().status !== 'revoked') {
         batch.update(oldInvRef, {
           status: 'revoked',
+          revokedAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
       }
     }
 
-    batch.set(doc(db, 'invitations', tokenHash), {
+    const newInvitePayload = {
       eventId: targetEventId,
-      label: `Recovery: ${params.targetParticipant.name}`.slice(0, 100),
-      status: 'pending',
-      participantKey: '',
-      isRecovery: true,
-      recoveryParticipantKey: params.targetParticipant.id,
+      label: params.targetParticipant.name.slice(0, 100) || 'Secret Santa Guest',
+      status: 'active',
+      reusable: true,
+      participantKey: params.targetParticipant.id,
+      createdBy: params.actorEmail.slice(0, 160),
+      rotatedFromHash: oldHash,
+      isRecovery: false,
+      recoveryParticipantKey: '',
+      claimedAt: serverTimestamp(),
+      lastUsedAt: null,
+      revokedAt: null,
       expiresAt: Timestamp.fromDate(expiresAt),
       createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+
+    batch.set(doc(db, 'invitations', tokenHash), newInvitePayload);
+
+    batch.update(doc(db, 'participants', params.targetParticipant.id), {
+      invitationHash: tokenHash,
       updatedAt: serverTimestamp(),
     });
 
@@ -405,17 +442,54 @@ export async function issueRecoveryInvitation(params: {
 
     batch.set(doc(db, 'recoveryAuditLogs', auditId), {
       eventId: targetEventId,
-      action: 'recovery_issued',
+      action: params.auditAction || 'link_rotated',
       actorEmail: params.actorEmail.slice(0, 160),
       targetLabel: params.targetParticipant.name.slice(0, 120),
-      note: (params.reasonNote.trim() || 'Admin verified out-of-band and issued 24h recovery link.').slice(
-        0,
-        300
-      ),
+      note: (
+        params.reasonNote.trim() ||
+        'Rotated personal invitation link and invalidated previous token.'
+      ).slice(0, 300),
       createdAt: serverTimestamp(),
     });
 
     await batch.commit();
+
+    // Best-effort sync to multi-group mirror subcollections if present
+    try {
+      const mirrorWrites: Promise<unknown>[] = [];
+      const grpSnap = await getDoc(doc(db, 'groups', targetEventId));
+      if (grpSnap.exists()) {
+        mirrorWrites.push(
+          setDoc(doc(db, 'groups', targetEventId, 'invitations', tokenHash), newInvitePayload)
+        );
+        if (oldHash && oldHash !== tokenHash) {
+          mirrorWrites.push(
+            updateDoc(doc(db, 'groups', targetEventId, 'invitations', oldHash), {
+              status: 'revoked',
+              revokedAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            }).catch(() => undefined)
+          );
+        }
+      }
+      if (params.recoveryRequestId) {
+        mirrorWrites.push(
+          updateDoc(
+            doc(db, 'groups', targetEventId, 'recoveryRequests', params.recoveryRequestId),
+            {
+              status: 'resolved',
+              resolvedBy: params.actorEmail.slice(0, 160),
+            }
+          ).catch(() => undefined)
+        );
+      }
+      if (mirrorWrites.length > 0) {
+        await Promise.all(mirrorWrites);
+      }
+    } catch {
+      // Optional mirror sync failure should never block completed root rotation
+    }
+
     return {
       rawToken,
       tokenHash,
@@ -425,6 +499,20 @@ export async function issueRecoveryInvitation(params: {
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, `invitations/${tokenHash}`);
   }
+}
+
+export async function issueRecoveryInvitation(params: {
+  eventId: string;
+  targetParticipant: ParticipantProfile;
+  actorEmail: string;
+  reasonNote: string;
+  recoveryRequestId?: string;
+}): Promise<{ rawToken: string; tokenHash: string; inviteUrl: string; expiresAt: Date }> {
+  return rotatePersonalInvitation({
+    ...params,
+    expiresInDays: 30,
+    auditAction: 'recovery_issued',
+  });
 }
 
 export async function listInvitations(eventId = DEFAULT_EVENT_ID): Promise<InvitationRecord[]> {
@@ -440,10 +528,15 @@ export async function listInvitations(eventId = DEFAULT_EVENT_ID): Promise<Invit
           eventId: String(data.eventId),
           label: String(data.label || 'Guest'),
           status: (data.status as InvitationRecord['status']) || 'pending',
+          reusable: data.reusable === undefined ? true : Boolean(data.reusable),
           participantKey: String(data.participantKey || ''),
           expiresAt: toDateSafe(data.expiresAt, new Date()),
           createdAt: toDateSafe(data.createdAt, new Date()),
           claimedAt: data.claimedAt ? toDateSafe(data.claimedAt, new Date()) : null,
+          lastUsedAt: data.lastUsedAt ? toDateSafe(data.lastUsedAt, new Date()) : null,
+          revokedAt: data.revokedAt ? toDateSafe(data.revokedAt, new Date()) : null,
+          createdBy: data.createdBy ? String(data.createdBy) : '',
+          rotatedFromHash: data.rotatedFromHash ? String(data.rotatedFromHash) : '',
           isRecovery: Boolean(data.isRecovery),
           recoveryParticipantKey: String(data.recoveryParticipantKey || ''),
         };
@@ -462,9 +555,15 @@ export async function revokeInvitation(
   try {
     await updateDoc(doc(db, 'invitations', tokenHash), {
       status: 'revoked',
+      revokedAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
     if (auditContext) {
+      await updateDoc(doc(db, 'groups', auditContext.eventId, 'invitations', tokenHash), {
+        status: 'revoked',
+        revokedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }).catch(() => undefined);
       const auditId = `audit_${Date.now()}_${generateSecureTokenHex(4)}`;
       await setDoc(doc(db, 'recoveryAuditLogs', auditId), {
         eventId: auditContext.eventId,
@@ -483,11 +582,17 @@ export async function revokeInvitation(
 export async function validateAndClaimInvitation(rawToken: string): Promise<{
   ok: boolean;
   reason?: string;
+  revoked?: boolean;
+  expired?: boolean;
+  suspended?: boolean;
   eventId?: string;
   tokenHash?: string;
   participantKey?: string;
   label?: string;
   isRecovery?: boolean;
+  isReturning?: boolean;
+  onboardingCompleted?: boolean;
+  profile?: ParticipantProfile | null;
 }> {
   const trimmed = rawToken.trim();
   if (!/^[a-f0-9]{64}$/i.test(trimmed)) {
@@ -495,51 +600,120 @@ export async function validateAndClaimInvitation(rawToken: string): Promise<{
   }
   const tokenHash = await sha256Hex(trimmed.toLowerCase());
   const path = `invitations/${tokenHash}`;
+  const candidateParticipantKey = await sha256Hex(generateSecureTokenHex(32));
+
   try {
     const ref = doc(db, 'invitations', tokenHash);
-    const snap = await getDoc(ref);
-    if (!snap.exists()) {
-      return {
-        ok: false,
-        reason: 'Invitation not found. Please ask the organizer for a fresh link.',
-      };
-    }
-    const data = snap.data();
-    if (data.status === 'revoked') {
-      return { ok: false, reason: 'This invitation link was revoked by the organizer.' };
-    }
-    const expiresAt = toDateSafe(data.expiresAt, new Date(0));
-    if (expiresAt.getTime() <= Date.now()) {
-      return { ok: false, reason: 'This invitation link has expired.' };
-    }
-    if (data.status === 'claimed') {
-      return {
-        ok: false,
-        reason:
-          'This one-time invitation has already been claimed on another browser. Use "Lost your invitation?" to request a recovery link.',
-      };
-    }
+    const txResult = await runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists()) {
+        return {
+          ok: false as const,
+          reason: 'Invitation not found. Please ask the organizer for a fresh link.',
+        };
+      }
+      const data = snap.data();
+      if (data.status === 'revoked' || Boolean(data.revokedAt)) {
+        return {
+          ok: false as const,
+          revoked: true,
+          reason: 'This invitation link has been revoked or replaced by a new link.',
+        };
+      }
+      const expiresAt = toDateSafe(data.expiresAt, new Date(0));
+      if (expiresAt.getTime() <= Date.now()) {
+        return {
+          ok: false as const,
+          expired: true,
+          reason: 'This invitation link has expired.',
+        };
+      }
 
-    const isRecovery = Boolean(data.isRecovery && data.recoveryParticipantKey);
-    // For recovery invitations, restore the exact existing participantKey so zero profile/match/collectible data is lost!
-    const participantKey = isRecovery
-      ? String(data.recoveryParticipantKey)
-      : await sha256Hex(generateSecureTokenHex(32));
+      const status = String(data.status || 'pending');
+      const existingKey = String(data.participantKey || '');
+      const isReusable = data.reusable !== false;
+      const isRecovery = Boolean(data.isRecovery && data.recoveryParticipantKey);
 
-    await updateDoc(ref, {
-      status: 'claimed',
-      participantKey,
-      claimedAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
+      if (status === 'pending' && !existingKey) {
+        const assignedKey = isRecovery
+          ? String(data.recoveryParticipantKey)
+          : candidateParticipantKey;
+        tx.update(ref, {
+          status: 'active',
+          reusable: true,
+          participantKey: assignedKey,
+          claimedAt: serverTimestamp(),
+          lastUsedAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        return {
+          ok: true as const,
+          eventId: String(data.eventId),
+          participantKey: assignedKey,
+          label: String(data.label || ''),
+          isRecovery,
+        };
+      }
+
+      if ((status === 'active' || status === 'claimed') && /^[a-f0-9]{64}$/.test(existingKey)) {
+        if (!isReusable) {
+          return {
+            ok: false as const,
+            reason:
+              'This invitation is single-use and has already been claimed. Request a replacement link from the organizer.',
+          };
+        }
+        tx.update(ref, {
+          lastUsedAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        return {
+          ok: true as const,
+          eventId: String(data.eventId),
+          participantKey: existingKey,
+          label: String(data.label || ''),
+          isRecovery,
+        };
+      }
+
+      return {
+        ok: false as const,
+        reason: 'This invitation link is in an invalid state. Ask your organizer for a new link.',
+      };
     });
+
+    if (!txResult.ok) {
+      return txResult;
+    }
+
+    // Mirror status/lastUsedAt best-effort on multi-group subcollection if present
+    updateDoc(doc(db, 'groups', txResult.eventId, 'invitations', tokenHash), {
+      status: 'active',
+      reusable: true,
+      participantKey: txResult.participantKey,
+      lastUsedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    }).catch(() => undefined);
+
+    const profile = await fetchParticipantProfile(txResult.participantKey);
+    if (profile?.isSuspended) {
+      return {
+        ok: false,
+        suspended: true,
+        reason: 'This Secret Santa account has been suspended by the event organizer.',
+      };
+    }
 
     return {
       ok: true,
-      eventId: String(data.eventId),
+      eventId: txResult.eventId,
       tokenHash,
-      participantKey,
-      label: String(data.label || ''),
-      isRecovery,
+      participantKey: txResult.participantKey,
+      label: txResult.label,
+      isRecovery: txResult.isRecovery,
+      isReturning: Boolean(profile?.hasJoined),
+      onboardingCompleted: Boolean(profile?.hasJoined),
+      profile,
     };
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, path);
@@ -575,9 +749,10 @@ export async function saveParticipantProfile(
       phone: payload.address.phone.trim().slice(0, 20),
     };
     const amazonWishlistUrl = wishlistUrlSchema.parse(payload.amazonWishlistUrl ?? '');
-    const wishlistFields = amazonWishlistUrl || (snap.exists() && 'amazonWishlistUrl' in snap.data())
-      ? { amazonWishlistUrl }
-      : {};
+    const wishlistFields =
+      amazonWishlistUrl || (snap.exists() && 'amazonWishlistUrl' in snap.data())
+        ? { amazonWishlistUrl }
+        : {};
     const sanitizedHobbies = payload.hobbies
       .map((h) => h.trim().slice(0, 40))
       .filter(Boolean)
@@ -595,6 +770,8 @@ export async function saveParticipantProfile(
         genderPreference: payload.genderPreference,
         selectedTheme: payload.selectedTheme,
         hasJoined: payload.hasJoined,
+        onboardingCompleted: payload.hasJoined,
+        isSuspended: false,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -608,6 +785,7 @@ export async function saveParticipantProfile(
         genderPreference: payload.genderPreference,
         selectedTheme: payload.selectedTheme,
         hasJoined: payload.hasJoined,
+        onboardingCompleted: payload.hasJoined,
         updatedAt: serverTimestamp(),
       });
     }
@@ -624,6 +802,7 @@ export async function fetchParticipantProfile(
     const snap = await getDoc(doc(db, 'participants', participantKey));
     if (!snap.exists()) return null;
     const d = snap.data();
+    const hasJoined = Boolean(d.hasJoined);
     return {
       id: snap.id,
       eventId: String(d.eventId),
@@ -643,8 +822,10 @@ export async function fetchParticipantProfile(
       avatarId: String(d.avatarId || 'santa-hat-girl'),
       genderPreference: (d.genderPreference as GenderCategory) || 'all',
       selectedTheme: (d.selectedTheme as ThemeId) || 'santa',
-      hasJoined: Boolean(d.hasJoined),
+      hasJoined,
+      onboardingCompleted: Boolean(d.onboardingCompleted ?? hasJoined),
       hasGoldenDetectiveCrown: Boolean(d.hasGoldenDetectiveCrown),
+      isSuspended: Boolean(d.isSuspended),
       createdAt: d.createdAt ? toDateSafe(d.createdAt, new Date()) : null,
       updatedAt: d.updatedAt ? toDateSafe(d.updatedAt, new Date()) : null,
     };
@@ -669,6 +850,37 @@ export async function claimGoldenDetectiveCrown(participantKey: string): Promise
   }
 }
 
+export async function setParticipantSuspendedStatus(params: {
+  participantKey: string;
+  eventId: string;
+  isSuspended: boolean;
+  actorEmail: string;
+  targetLabel: string;
+}): Promise<void> {
+  const path = `participants/${params.participantKey}`;
+  try {
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'participants', params.participantKey), {
+      isSuspended: params.isSuspended,
+      updatedAt: serverTimestamp(),
+    });
+    const auditId = `audit_${Date.now()}_${generateSecureTokenHex(4)}`;
+    batch.set(doc(db, 'recoveryAuditLogs', auditId), {
+      eventId: params.eventId,
+      action: 'participant_suspended',
+      actorEmail: params.actorEmail.slice(0, 160),
+      targetLabel: params.targetLabel.slice(0, 120),
+      note: params.isSuspended
+        ? 'Organizer suspended participant account.'
+        : 'Organizer reactivated participant account.',
+      createdAt: serverTimestamp(),
+    });
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
 export async function listParticipants(eventId = DEFAULT_EVENT_ID): Promise<ParticipantProfile[]> {
   const path = 'participants';
   try {
@@ -676,6 +888,7 @@ export async function listParticipants(eventId = DEFAULT_EVENT_ID): Promise<Part
     const snap = await getDocs(q);
     return snap.docs.map((docSnap) => {
       const d = docSnap.data();
+      const hasJoined = Boolean(d.hasJoined);
       return {
         id: docSnap.id,
         eventId: String(d.eventId),
@@ -695,8 +908,10 @@ export async function listParticipants(eventId = DEFAULT_EVENT_ID): Promise<Part
         avatarId: String(d.avatarId || 'santa-hat-girl'),
         genderPreference: (d.genderPreference as GenderCategory) || 'all',
         selectedTheme: (d.selectedTheme as ThemeId) || 'santa',
-        hasJoined: Boolean(d.hasJoined),
+        hasJoined,
+        onboardingCompleted: Boolean(d.onboardingCompleted ?? hasJoined),
         hasGoldenDetectiveCrown: Boolean(d.hasGoldenDetectiveCrown),
+        isSuspended: Boolean(d.isSuspended),
         createdAt: d.createdAt ? toDateSafe(d.createdAt, new Date()) : null,
         updatedAt: d.updatedAt ? toDateSafe(d.updatedAt, new Date()) : null,
       };
@@ -1291,6 +1506,10 @@ export async function dismissRecoveryRequest(
       createdAt: serverTimestamp(),
     });
     await batch.commit();
+    await updateDoc(doc(db, 'groups', eventId, 'recoveryRequests', requestId), {
+      status: 'dismissed',
+      resolvedBy: actorEmail.slice(0, 160),
+    }).catch(() => undefined);
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `recoveryRequests/${requestId}`);
   }

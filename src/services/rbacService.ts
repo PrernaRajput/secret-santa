@@ -1852,9 +1852,14 @@ export async function generateGroupPersonalInvitation(params: {
     eventId: params.group.id,
     label: cleanLabel,
     status: 'pending',
+    reusable: true,
     participantKey: '',
+    createdBy: params.actor.id,
+    rotatedFromHash: '',
     isRecovery: false,
     recoveryParticipantKey: '',
+    lastUsedAt: null,
+    revokedAt: null,
     expiresAt: Timestamp.fromDate(expiresAt),
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
@@ -1877,7 +1882,7 @@ export async function generateGroupPersonalInvitation(params: {
       targetType: 'invitation',
       targetId: tokenHash.slice(0, 16),
       targetLabel: cleanLabel,
-      reason: `Issued personal invitation link for ${cleanLabel}.`,
+      reason: `Issued reusable personal invitation link for ${cleanLabel}.`,
       writeGroupLog: true,
     });
     return {
@@ -1901,10 +1906,15 @@ export async function listGroupInvitations(groupId: string): Promise<InvitationR
           eventId: String(data.eventId || groupId),
           label: String(data.label || 'Guest'),
           status: (data.status as InvitationRecord['status']) || 'pending',
+          reusable: data.reusable === undefined ? true : Boolean(data.reusable),
           participantKey: String(data.participantKey || ''),
           expiresAt: toDateSafe(data.expiresAt, new Date()),
           createdAt: toDateSafe(data.createdAt, new Date()),
           claimedAt: data.claimedAt ? toDateSafe(data.claimedAt, new Date()) : null,
+          lastUsedAt: data.lastUsedAt ? toDateSafe(data.lastUsedAt, new Date()) : null,
+          revokedAt: data.revokedAt ? toDateSafe(data.revokedAt, new Date()) : null,
+          createdBy: data.createdBy ? String(data.createdBy) : '',
+          rotatedFromHash: data.rotatedFromHash ? String(data.rotatedFromHash) : '',
           isRecovery: Boolean(data.isRecovery),
           recoveryParticipantKey: String(data.recoveryParticipantKey || ''),
         };
@@ -1924,10 +1934,12 @@ export async function revokeGroupInvitation(
   const batch = writeBatch(db);
   batch.update(doc(db, 'groups', groupId, 'invitations', tokenHash), {
     status: 'revoked',
+    revokedAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
   batch.update(doc(db, 'invitations', tokenHash), {
     status: 'revoked',
+    revokedAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
   try {
@@ -1939,11 +1951,215 @@ export async function revokeGroupInvitation(
       targetType: 'invitation',
       targetId: tokenHash.slice(0, 16),
       targetLabel: label,
-      reason: 'Revoked unused personal invitation link.',
+      reason: 'Revoked personal invitation link.',
       writeGroupLog: true,
     });
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `groups/${groupId}/invitations/${tokenHash}`);
+  }
+}
+
+export async function listGroupRecoveryRequests(
+  groupId: string
+): Promise<Array<{
+  id: string;
+  eventId: string;
+  requestedName: string;
+  verificationHint: string;
+  status: 'pending' | 'resolved' | 'dismissed';
+  resolvedBy?: string;
+  createdAt: Date;
+}>> {
+  try {
+    const snap = await getDocs(collection(db, 'groups', groupId, 'recoveryRequests'));
+    return snap.docs
+      .map((d) => {
+        const data = d.data();
+        return {
+          id: d.id,
+          eventId: String(data.eventId || groupId),
+          requestedName: String(data.requestedName || ''),
+          verificationHint: String(data.verificationHint || ''),
+          status: (data.status as 'pending' | 'resolved' | 'dismissed') || 'pending',
+          resolvedBy: data.resolvedBy ? String(data.resolvedBy) : undefined,
+          createdAt: toDateSafe(data.createdAt, new Date()),
+        };
+      })
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, `groups/${groupId}/recoveryRequests`);
+  }
+}
+
+export async function rotateGroupParticipantInvitation(params: {
+  actor: PlatformUser;
+  group: SantaGroup;
+  targetParticipantKey: string;
+  targetLabel: string;
+  oldTokenHash?: string;
+  reasonNote?: string;
+  recoveryRequestId?: string;
+  expiresInDays?: number;
+}): Promise<{ rawToken: string; tokenHash: string; inviteUrl: string; expiresAt: Date }> {
+  const rawToken = generateSecureTokenHex(32);
+  const tokenHash = await sha256Hex(rawToken);
+  const ttlDays = Math.max(1, Math.min(365, params.expiresInDays ?? 30));
+  const expiresAt = new Date(Date.now() + ttlDays * 86400_000);
+  const cleanLabel = params.targetLabel.trim().slice(0, 100) || 'Secret Santa Guest';
+
+  let resolvedOldHash =
+    params.oldTokenHash && /^[a-f0-9]{64}$/.test(params.oldTokenHash) ? params.oldTokenHash : '';
+  const participantRef = doc(db, 'participants', params.targetParticipantKey);
+  const pSnap = await getDoc(participantRef);
+  if (pSnap.exists() && !resolvedOldHash) {
+    const storedHash = String(pSnap.data().invitationHash || '');
+    if (/^[a-f0-9]{64}$/.test(storedHash)) {
+      resolvedOldHash = storedHash;
+    }
+  }
+
+  const newInviteDoc = {
+    eventId: params.group.id,
+    label: cleanLabel,
+    status: 'active',
+    reusable: true,
+    participantKey: params.targetParticipantKey,
+    createdBy: params.actor.id,
+    rotatedFromHash: resolvedOldHash,
+    isRecovery: false,
+    recoveryParticipantKey: '',
+    claimedAt: serverTimestamp(),
+    lastUsedAt: null,
+    revokedAt: null,
+    expiresAt: Timestamp.fromDate(expiresAt),
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  const oldGroupInvRef = resolvedOldHash
+    ? doc(db, 'groups', params.group.id, 'invitations', resolvedOldHash)
+    : null;
+  const oldRootInvRef = resolvedOldHash ? doc(db, 'invitations', resolvedOldHash) : null;
+  const groupReqRef = params.recoveryRequestId
+    ? doc(db, 'groups', params.group.id, 'recoveryRequests', params.recoveryRequestId)
+    : null;
+  const rootReqRef = params.recoveryRequestId
+    ? doc(db, 'recoveryRequests', params.recoveryRequestId)
+    : null;
+
+  const [oldGroupInvSnap, oldRootInvSnap, groupReqSnap, rootReqSnap] = await Promise.all([
+    oldGroupInvRef ? getDoc(oldGroupInvRef) : Promise.resolve(null),
+    oldRootInvRef ? getDoc(oldRootInvRef) : Promise.resolve(null),
+    groupReqRef ? getDoc(groupReqRef) : Promise.resolve(null),
+    rootReqRef ? getDoc(rootReqRef) : Promise.resolve(null),
+  ]);
+
+  const batch = writeBatch(db);
+  if (oldGroupInvRef && oldGroupInvSnap?.exists() && resolvedOldHash !== tokenHash) {
+    batch.update(oldGroupInvRef, {
+      status: 'revoked',
+      revokedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  }
+  if (oldRootInvRef && oldRootInvSnap?.exists() && resolvedOldHash !== tokenHash) {
+    batch.update(oldRootInvRef, {
+      status: 'revoked',
+      revokedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  }
+
+  batch.set(doc(db, 'invitations', tokenHash), newInviteDoc);
+  batch.set(doc(db, 'groups', params.group.id, 'invitations', tokenHash), newInviteDoc);
+
+  if (pSnap.exists()) {
+    batch.update(participantRef, {
+      invitationHash: tokenHash,
+      updatedAt: serverTimestamp(),
+    });
+  }
+
+  if (groupReqRef && groupReqSnap?.exists()) {
+    batch.update(groupReqRef, {
+      status: 'resolved',
+      resolvedBy: params.actor.email.slice(0, 160),
+    });
+  }
+  if (rootReqRef && rootReqSnap?.exists()) {
+    batch.update(rootReqRef, {
+      status: 'resolved',
+      resolvedBy: params.actor.email.slice(0, 160),
+    });
+  }
+
+  try {
+    await batch.commit();
+    await appendAuditLogs({
+      groupId: params.group.id,
+      action: 'LINK_ROTATED',
+      actor: params.actor,
+      targetType: 'invitation',
+      targetId: tokenHash.slice(0, 16),
+      targetLabel: cleanLabel,
+      reason:
+        params.reasonNote?.trim() ||
+        'Rotated personal invitation link and revoked previous token.',
+      writeGroupLog: true,
+    });
+    return {
+      rawToken,
+      tokenHash,
+      inviteUrl: buildPersonalInviteUrl(window.location.origin, rawToken),
+      expiresAt,
+    };
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `groups/${params.group.id}/invitations/${tokenHash}`);
+  }
+}
+
+export async function dismissGroupRecoveryRequest(params: {
+  actor: PlatformUser;
+  groupId: string;
+  requestId: string;
+  requestedName: string;
+}): Promise<void> {
+  try {
+    const groupReqRef = doc(db, 'groups', params.groupId, 'recoveryRequests', params.requestId);
+    const rootReqRef = doc(db, 'recoveryRequests', params.requestId);
+    const [groupReqSnap, rootReqSnap] = await Promise.all([
+      getDoc(groupReqRef),
+      getDoc(rootReqRef),
+    ]);
+    const batch = writeBatch(db);
+    if (groupReqSnap.exists()) {
+      batch.update(groupReqRef, {
+        status: 'dismissed',
+        resolvedBy: params.actor.email.slice(0, 160),
+      });
+    }
+    if (rootReqSnap.exists()) {
+      batch.update(rootReqRef, {
+        status: 'dismissed',
+        resolvedBy: params.actor.email.slice(0, 160),
+      });
+    }
+    const auditId = `audit_${Date.now()}_${generateSecureTokenHex(4)}`;
+    batch.set(doc(db, 'recoveryAuditLogs', auditId), {
+      eventId: params.groupId,
+      action: 'request_dismissed',
+      actorEmail: params.actor.email.slice(0, 160),
+      targetLabel: params.requestedName.slice(0, 120),
+      note: 'Organiser dismissed recovery request.',
+      createdAt: serverTimestamp(),
+    });
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(
+      err,
+      OperationType.UPDATE,
+      `groups/${params.groupId}/recoveryRequests/${params.requestId}`
+    );
   }
 }
 

@@ -109,7 +109,7 @@ export const SessionRecoveryModal: React.FC<SessionRecoveryModalProps> = ({
                   Santa&apos;s Filing Cabinet
                 </p>
                 <h2 className="font-display text-xl font-bold text-slate-900">
-                  Lost Your Invitation or Switched Phones?
+                  Misplaced Your Personal Link?
                 </h2>
               </div>
             </div>
@@ -131,7 +131,7 @@ export const SessionRecoveryModal: React.FC<SessionRecoveryModalProps> = ({
             ) : (
               <form onSubmit={handleSubmit} className="space-y-3.5">
                 <p className="text-xs text-slate-600 leading-relaxed">
-                  Don&apos;t worry — your profile, matches, and collectibles are safe! Request a one-time 24-hour recovery link from your organizer.
+                  Still have your original personal link? Opening the same URL works on any browser or device! If you lost it or need a new one, request a replacement link below (your old link will be deactivated).
                 </p>
 
                 <div>
@@ -166,7 +166,7 @@ export const SessionRecoveryModal: React.FC<SessionRecoveryModalProps> = ({
                     maxLength={240}
                     value={verificationHint}
                     onChange={(e) => setVerificationHint(e.target.value)}
-                    placeholder="e.g. Switched to a new phone — please send my recovery link on WhatsApp!"
+                    placeholder="e.g. Misplaced my invite link — please send my replacement link on WhatsApp!"
                     className="w-full rounded-xl border border-amber-300 bg-white px-3.5 py-2 text-sm text-slate-900"
                   />
                 </div>
@@ -181,7 +181,7 @@ export const SessionRecoveryModal: React.FC<SessionRecoveryModalProps> = ({
                 <div className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-[11px] text-slate-600 flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
                   <span>
-                    For your privacy, recovery links are issued manually by the organizer after out-of-band verification and expire in 24 hours.
+                    For your security, rotating your link deactivates the old link immediately while preserving your profile, matches, and collectibles.
                   </span>
                 </div>
 
@@ -190,7 +190,7 @@ export const SessionRecoveryModal: React.FC<SessionRecoveryModalProps> = ({
                   disabled={submitting || !requestedName.trim()}
                   className="snow-button w-full min-h-[46px] rounded-full bg-rose-600 hover:bg-rose-500 text-white font-display font-bold text-sm cursor-pointer disabled:opacity-50"
                 >
-                  {submitting ? 'Filing Request...' : 'Request Recovery Link 🔑'}
+                  {submitting ? 'Filing Request...' : 'Request Replacement Link 🔑'}
                 </button>
               </form>
             )}

@@ -15,6 +15,23 @@ import {
   generateConstrainedDerangement,
 } from './src/utils/rbacLogic.ts';
 import type { GroupLifecycleStatus, PlatformRole } from './src/types/rbac.ts';
+import {
+  buildClearParticipantSessionCookie,
+  buildParticipantSessionCookie,
+  DEFAULT_SESSION_TTL_MS,
+  defaultLookupFirestoreDoc,
+  type FirestoreDocLookup,
+  getEffectiveSessionSecret,
+  hashInvitationToken,
+  isCsrfRequestValid,
+  parseCookieHeader,
+  parseTimestampMs,
+  PARTICIPANT_COOKIE_NAME,
+  sanitizeParticipantRecordForClient,
+  type ServerSessionRecord,
+  signSessionCookieValue,
+  verifySessionCookieValue,
+} from './server/sessionAuth.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -45,6 +62,10 @@ function getClientIp(req: express.Request): string {
   }
   return req.socket.remoteAddress || 'local';
 }
+
+const invitationAuthSchema = z.object({
+  token: z.string().trim().regex(/^[a-f0-9]{64}$/i),
+});
 
 const wheelSpinRequestSchema = z.object({
   eventId: z.string().min(1).max(128).regex(/^[a-zA-Z0-9_-]+$/),
@@ -102,11 +123,285 @@ const validateExclusionsSchema = z.object({
     .max(40),
 });
 
-export function createApiRouter() {
+export interface ApiRouterOptions {
+  lookupDoc?: FirestoreDocLookup;
+  sessionSecret?: string;
+  sessionStore?: Map<string, ServerSessionRecord>;
+}
+
+export function createApiRouter(options: ApiRouterOptions = {}) {
   const router = express.Router();
+  const lookupDoc = options.lookupDoc || defaultLookupFirestoreDoc;
+  const sessionSecret = getEffectiveSessionSecret(options.sessionSecret);
+  const sessionStore = options.sessionStore || new Map<string, ServerSessionRecord>();
 
   router.get('/health', (_req, res) => {
     res.json({ ok: true, serverTimeIso: new Date().toISOString() });
+  });
+
+  // Exchange personal invitation token for an HttpOnly signed participant session cookie
+  router.post('/auth/invitation', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+
+    const ip = getClientIp(req);
+    if (isRateLimited(`auth-invite:${ip}`, 30, 60_000)) {
+      res.status(429).json({
+        ok: false,
+        error: 'Too many invitation verification attempts. Please wait a minute and try again.',
+      });
+      return;
+    }
+
+    if (!isCsrfRequestValid(req)) {
+      res.status(403).json({
+        ok: false,
+        error: 'Cross-site invitation authentication requests are not permitted.',
+      });
+      return;
+    }
+
+    const parsed = invitationAuthSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ ok: false, error: 'Invalid or incomplete invitation token.' });
+      return;
+    }
+
+    try {
+      const tokenHash = hashInvitationToken(parsed.data.token);
+      const inv = await lookupDoc('invitations', tokenHash);
+      if (!inv) {
+        res.status(401).json({
+          ok: false,
+          error: 'Invalid or unrecognized invitation link.',
+        });
+        return;
+      }
+
+      if (inv.status === 'revoked' || Boolean(inv.revokedAt)) {
+        res.status(403).json({
+          ok: false,
+          revoked: true,
+          error: 'This invitation link has been revoked or replaced by a new link.',
+        });
+        return;
+      }
+
+      const now = Date.now();
+      const expiresAtMs = parseTimestampMs(inv.expiresAt);
+      if (!expiresAtMs || expiresAtMs <= now) {
+        res.status(401).json({
+          ok: false,
+          expired: true,
+          error: 'This invitation link has expired.',
+        });
+        return;
+      }
+
+      const participantKey = String(inv.participantKey || '');
+      const eventId = String(inv.eventId || '');
+      if (!/^[a-f0-9]{64}$/.test(participantKey) || !/^[a-zA-Z0-9_-]{1,128}$/.test(eventId)) {
+        res.status(409).json({
+          ok: false,
+          needsClaim: true,
+          error: 'Invitation needs to be claimed before opening a session.',
+        });
+        return;
+      }
+
+      const participant = await lookupDoc('participants', participantKey);
+      if (participant && participant.isSuspended === true) {
+        res.status(403).json({
+          ok: false,
+          suspended: true,
+          error: 'This Secret Santa account has been suspended by the event organizer.',
+        });
+        return;
+      }
+
+      if (
+        participant &&
+        typeof participant.invitationHash === 'string' &&
+        participant.invitationHash.length > 0 &&
+        participant.invitationHash !== tokenHash
+      ) {
+        res.status(403).json({
+          ok: false,
+          revoked: true,
+          error: 'This invitation link has been rotated. Please use your newest personal link.',
+        });
+        return;
+      }
+
+      const sid = crypto.randomBytes(16).toString('hex');
+      const ttlMs = Math.min(DEFAULT_SESSION_TTL_MS, Math.max(60_000, expiresAtMs - now));
+      const expiresAt = now + ttlMs;
+
+      sessionStore.set(sid, {
+        sid,
+        pk: participantKey,
+        eid: eventId,
+        th: tokenHash,
+        createdAt: now,
+        lastSeenAt: now,
+        expiresAt,
+        revoked: false,
+      });
+
+      const signedValue = signSessionCookieValue(
+        {
+          sid,
+          pk: participantKey,
+          eid: eventId,
+          th: tokenHash,
+          exp: expiresAt,
+        },
+        sessionSecret
+      );
+
+      res.setHeader(
+        'Set-Cookie',
+        buildParticipantSessionCookie(signedValue, Math.floor(ttlMs / 1000))
+      );
+
+      res.json({
+        ok: true,
+        authenticated: true,
+        eventId,
+        participantKey,
+        label: String(inv.label || ''),
+        onboardingCompleted: Boolean(participant?.hasJoined),
+        profile: participant
+          ? sanitizeParticipantRecordForClient(participantKey, participant)
+          : null,
+      });
+    } catch {
+      res.status(503).json({
+        ok: false,
+        error: 'Unable to verify invitation right now. Please try again.',
+      });
+    }
+  });
+
+  // Restore authenticated participant strictly from signed HttpOnly cookie
+  router.get('/participants/me', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+
+    const cookies = parseCookieHeader(req.headers.cookie);
+    const rawCookie = cookies[PARTICIPANT_COOKIE_NAME];
+    const now = Date.now();
+    const verified = rawCookie
+      ? verifySessionCookieValue(rawCookie, sessionSecret, now)
+      : null;
+
+    if (!verified) {
+      res.status(401).json({ ok: false, authenticated: false });
+      return;
+    }
+
+    const sessionRecord = sessionStore.get(verified.sid);
+    if (!sessionRecord || sessionRecord.revoked || sessionRecord.expiresAt <= now) {
+      res.setHeader('Set-Cookie', buildClearParticipantSessionCookie());
+      res.status(401).json({ ok: false, authenticated: false });
+      return;
+    }
+
+    try {
+      const inv = await lookupDoc('invitations', verified.th);
+      if (
+        !inv ||
+        inv.status === 'revoked' ||
+        Boolean(inv.revokedAt) ||
+        parseTimestampMs(inv.expiresAt) <= now ||
+        String(inv.participantKey || '') !== verified.pk
+      ) {
+        sessionRecord.revoked = true;
+        res.setHeader('Set-Cookie', buildClearParticipantSessionCookie());
+        res.status(403).json({
+          ok: false,
+          authenticated: false,
+          revoked: true,
+          error: 'This invitation link is no longer active.',
+        });
+        return;
+      }
+
+      const participant = await lookupDoc('participants', verified.pk);
+      if (participant && participant.isSuspended === true) {
+        sessionRecord.revoked = true;
+        res.setHeader('Set-Cookie', buildClearParticipantSessionCookie());
+        res.status(403).json({
+          ok: false,
+          authenticated: false,
+          suspended: true,
+          error: 'This Secret Santa account has been suspended.',
+        });
+        return;
+      }
+
+      if (
+        participant &&
+        typeof participant.invitationHash === 'string' &&
+        participant.invitationHash.length > 0 &&
+        participant.invitationHash !== verified.th
+      ) {
+        sessionRecord.revoked = true;
+        res.setHeader('Set-Cookie', buildClearParticipantSessionCookie());
+        res.status(403).json({
+          ok: false,
+          authenticated: false,
+          revoked: true,
+          error: 'This invitation link has been rotated.',
+        });
+        return;
+      }
+
+      sessionRecord.lastSeenAt = now;
+
+      res.json({
+        ok: true,
+        authenticated: true,
+        eventId: verified.eid,
+        participantKey: verified.pk,
+        label: String(inv.label || ''),
+        onboardingCompleted: Boolean(participant?.hasJoined),
+        profile: participant
+          ? sanitizeParticipantRecordForClient(verified.pk, participant)
+          : null,
+      });
+    } catch {
+      res.status(503).json({ ok: false, authenticated: false });
+    }
+  });
+
+  // Explicitly clear server session and cookie
+  router.post('/auth/logout', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+
+    if (!isCsrfRequestValid(req)) {
+      res.status(403).json({ ok: false, error: 'Invalid logout origin.' });
+      return;
+    }
+
+    const cookies = parseCookieHeader(req.headers.cookie);
+    const rawCookie = cookies[PARTICIPANT_COOKIE_NAME];
+    const verified = rawCookie
+      ? verifySessionCookieValue(rawCookie, sessionSecret, Date.now())
+      : null;
+    if (verified) {
+      const existing = sessionStore.get(verified.sid);
+      if (existing) {
+        existing.revoked = true;
+      }
+    }
+
+    res.setHeader('Set-Cookie', buildClearParticipantSessionCookie());
+    res.json({ ok: true });
   });
 
   // Authoritative server clock, event-local calendar day & daily Hidden Elf challenge
@@ -230,7 +525,7 @@ export function createApiRouter() {
       ok: true,
       requestId: `rec_${crypto.randomBytes(12).toString('hex')}`,
       message:
-        'Your request has been logged for the event organizer. Once they verify your identity, they will send you a fresh one-time recovery link!',
+        'Your request has been logged for the event organizer. Once they verify your identity, they will send you a fresh replacement personal invitation link!',
     });
   });
 
@@ -285,6 +580,12 @@ async function startServer() {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '64kb' }));
+  app.use((req, res, next) => {
+    if (req.path === '/join' || req.path.startsWith('/api/auth') || req.path.startsWith('/api/participants')) {
+      res.setHeader('Referrer-Policy', 'no-referrer');
+    }
+    next();
+  });
 
   app.use('/api', createApiRouter());
 
@@ -300,6 +601,7 @@ async function startServer() {
     app.use(compressedAssets(distDir));
     app.use(express.static(distDir));
     app.get('*', (_req, res) => {
+      res.setHeader('Referrer-Policy', 'no-referrer');
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }

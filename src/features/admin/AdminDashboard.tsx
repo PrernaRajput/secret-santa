@@ -57,6 +57,7 @@ import {
   removeParticipant,
   resetMatchesForTesting,
   revokeInvitation,
+  rotatePersonalInvitation,
   runCryptographicMatching,
   saveAdminEventConfig,
   seedFestiveParticipants,
@@ -467,13 +468,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setBusy(true);
     setStatusMsg(null);
     try {
-      const res = await issueRecoveryInvitation({
+      const res = await rotatePersonalInvitation({
         eventId: target.eventId || activeEventId,
         targetParticipant: target,
         actorEmail: adminUser.email || "admin",
         reasonNote:
           recoveryReasonNote || "Organizer verified participant out-of-band.",
         recoveryRequestId,
+        auditAction: recoveryRequestId ? "recovery_issued" : "link_rotated",
       });
       setLastRecoveryLink(res.inviteUrl);
       if (recoveryRequestId) {
@@ -487,10 +489,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       playChimeSound();
       setStatusMsg({
         type: "ok",
-        text: `Issued one-time 24h recovery link for ${target.name} (old invite revoked & logged).`,
+        text: `Generated a new personal link for ${target.name} and revoked the previous token across all devices.`,
       });
     } catch (err) {
-      reportError(err, "Could not issue session recovery link.");
+      reportError(err, "Could not rotate personal invitation link.");
     } finally {
       setBusy(false);
     }
@@ -1619,6 +1621,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             {/* TAB 2: PERSONAL INVITATION LINKS */}
             {activeTab === "invites" && (
               <div className='space-y-5'>
+                <div className='rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs text-amber-950 flex items-start gap-2.5'>
+                  <AlertTriangle className='w-4 h-4 text-amber-700 shrink-0 mt-0.5' />
+                  <span>
+                    <strong>Personal Link Portability:</strong> Anyone with this personal link can access that participant&apos;s Secret Santa account across browsers and devices until it is revoked or rotated.
+                  </span>
+                </div>
+
                 <form
                   onSubmit={handleGenerateInvite}
                   className='flex flex-col sm:flex-row gap-2.5'
@@ -1644,7 +1653,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 {lastGeneratedLink && (
                   <div className='rounded-2xl bg-emerald-50 border border-emerald-200 p-4 space-y-2'>
                     <p className='text-xs font-bold text-emerald-900'>
-                      Share this one-time personal invitation link (only its
+                      Share this reusable personal invitation link with your guest (only its
                       SHA-256 hash is stored in Firestore):
                     </p>
                     <div className='flex items-center gap-2'>
@@ -1679,52 +1688,107 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       No personal invitations generated yet.
                     </p>
                   ) : (
-                    invitations.map((inv) => (
-                      <div
-                        key={inv.tokenHash}
-                        className='rounded-2xl border border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3'
-                      >
-                        <div>
-                          <p className='font-semibold text-sm text-slate-900'>
-                            {inv.label}
-                          </p>
-                          <p className='text-xs text-slate-500 font-mono-tabular'>
-                            Hash: {inv.tokenHash.slice(0, 14)}… · Status:{" "}
-                            <span
-                              className={
-                                inv.status === "claimed"
-                                  ? "text-emerald-700 font-bold"
-                                  : inv.status === "revoked"
-                                    ? "text-rose-600 font-bold"
-                                    : "text-amber-700 font-bold"
-                              }
-                            >
-                              {inv.status}
-                            </span>
-                          </p>
-                        </div>
+                    invitations.map((inv) => {
+                      const boundParticipant = inv.participantKey
+                        ? participants.find((p) => p.id === inv.participantKey)
+                        : undefined;
+                      return (
+                        <div
+                          key={inv.tokenHash}
+                          className='rounded-2xl border border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3'
+                        >
+                          <div>
+                            <p className='font-semibold text-sm text-slate-900'>
+                              {inv.label}
+                              {boundParticipant ? (
+                                <span className='ml-2 text-xs font-normal text-slate-500'>
+                                  ({boundParticipant.name})
+                                </span>
+                              ) : null}
+                            </p>
+                            <p className='text-xs text-slate-500 font-mono-tabular'>
+                              Hash: {inv.tokenHash.slice(0, 14)}… · Status:{" "}
+                              <span
+                                className={
+                                  inv.status === "active" || inv.status === "claimed"
+                                    ? "text-emerald-700 font-bold"
+                                    : inv.status === "revoked"
+                                      ? "text-rose-600 font-bold"
+                                      : "text-amber-700 font-bold"
+                                }
+                              >
+                                {inv.status}
+                              </span>
+                              {inv.lastUsedAt
+                                ? ` · Last used ${inv.lastUsedAt.toLocaleDateString()}`
+                                : ""}
+                            </p>
+                          </div>
 
-                        {inv.status === "pending" && (
-                          <button
-                            type='button'
-                            onClick={async () => {
-                              try {
-                                await revokeInvitation(inv.tokenHash);
-                                await loadAdminLists();
-                              } catch (err) {
-                                reportError(
-                                  err,
-                                  "Could not revoke invitation link.",
-                                );
-                              }
-                            }}
-                            className='px-3 py-1.5 rounded-lg text-xs font-semibold text-rose-700 hover:bg-rose-50 cursor-pointer'
-                          >
-                            Revoke
-                          </button>
-                        )}
-                      </div>
-                    ))
+                          <div className='flex items-center gap-2'>
+                            {inv.status !== "revoked" && boundParticipant && (
+                              <button
+                                type='button'
+                                disabled={busy}
+                                onClick={async () => {
+                                  setBusy(true);
+                                  setStatusMsg(null);
+                                  try {
+                                    const rotated = await rotatePersonalInvitation({
+                                      eventId: activeEventId,
+                                      targetParticipant: boundParticipant,
+                                      actorEmail: adminUser?.email || "admin",
+                                      reasonNote: "Admin rotated personal invitation link.",
+                                      auditAction: "link_rotated",
+                                    });
+                                    setLastGeneratedLink(rotated.inviteUrl);
+                                    await loadAdminLists();
+                                    playChimeSound();
+                                    setStatusMsg({
+                                      type: "ok",
+                                      text: `Rotated link for ${boundParticipant.name}. Previous link has been revoked across all devices.`,
+                                    });
+                                  } catch (err) {
+                                    reportError(err, "Could not rotate personal invitation link.");
+                                  } finally {
+                                    setBusy(false);
+                                  }
+                                }}
+                                className='px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 inline-flex items-center gap-1 cursor-pointer'
+                              >
+                                <RefreshCw className='w-3.5 h-3.5' />
+                                Rotate Link
+                              </button>
+                            )}
+
+                            {inv.status !== "revoked" && (
+                              <button
+                                type='button'
+                                disabled={busy}
+                                onClick={async () => {
+                                  try {
+                                    await revokeInvitation(inv.tokenHash, {
+                                      eventId: activeEventId,
+                                      actorEmail: adminUser?.email || "admin",
+                                      label: inv.label,
+                                    });
+                                    await loadAdminLists();
+                                  } catch (err) {
+                                    reportError(
+                                      err,
+                                      "Could not revoke invitation link.",
+                                    );
+                                  }
+                                }}
+                                className='px-3 py-1.5 rounded-lg text-xs font-semibold text-rose-700 hover:bg-rose-50 cursor-pointer'
+                              >
+                                Revoke
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })
                   )}
                 </div>
               </div>
@@ -2046,19 +2110,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </div>
                 </div>
 
-                {/* Direct 24h One-Time Recovery Link Issuer */}
+                {/* Direct Personal Link Rotation & Replacement Issuer */}
                 <div className='rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-3'>
                   <div className='flex items-center gap-2'>
                     <LifeBuoy className='w-4 h-4 text-rose-600' />
                     <h3 className='font-display font-bold text-base text-slate-900'>
-                      Issue 24-Hour One-Time Session Recovery Link
+                      Rotate or Issue Replacement Personal Link
                     </h3>
                   </div>
                   <p className='text-xs text-slate-600'>
-                    Restores a participant&apos;s exact profile, dislikes,
-                    collectibles, and Secret Santa matches onto a new device
-                    while automatically revoking their old link and writing an
-                    immutable audit entry.
+                    Generates a fresh reusable personal link bound to the verified participant&apos;s exact profile, dislikes, collectibles, and Secret Santa matches while immediately revoking their previous token across all devices.
                   </p>
 
                   <div className='grid grid-cols-1 sm:grid-cols-3 gap-2.5'>
@@ -2094,15 +2155,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       }
                       className='min-h-[42px] px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-45 text-white text-xs sm:text-sm font-semibold cursor-pointer'
                     >
-                      Generate 24h Recovery Link
+                      Rotate &amp; Issue Personal Link
                     </button>
                   </div>
 
                   {lastRecoveryLink && (
                     <div className='rounded-xl bg-emerald-50 border border-emerald-200 p-3 space-y-2'>
                       <p className='text-xs font-bold text-emerald-900'>
-                        Send this private 24-hour recovery link directly to the
-                        verified participant:
+                        Send this replacement personal link directly to the verified participant:
                       </p>
                       <div className='flex items-center gap-2'>
                         <code className='flex-1 text-xs bg-white border border-emerald-200 rounded-lg px-2.5 py-2 break-all text-slate-800'>

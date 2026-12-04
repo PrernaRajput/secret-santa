@@ -4,6 +4,7 @@ export type GenderCategory = 'all' | 'female' | 'male' | 'neutral';
 
 export type AppStep =
   | 'invitation'
+  | 'returning'
   | 'start'
   | 'join'
   | 'avatar'
@@ -34,7 +35,9 @@ export interface ParticipantProfile {
   genderPreference: GenderCategory;
   selectedTheme: ThemeId;
   hasJoined: boolean;
+  onboardingCompleted?: boolean;
   hasGoldenDetectiveCrown?: boolean;
+  isSuspended?: boolean;
   createdAt?: Date | null;
   updatedAt?: Date | null;
 }
@@ -90,11 +93,16 @@ export interface InvitationRecord {
   tokenHash: string;
   eventId: string;
   label: string;
-  status: 'pending' | 'claimed' | 'revoked';
+  status: 'pending' | 'active' | 'claimed' | 'revoked';
+  reusable?: boolean;
   participantKey: string;
   expiresAt: Date;
   createdAt: Date;
   claimedAt: Date | null;
+  lastUsedAt?: Date | null;
+  revokedAt?: Date | null;
+  createdBy?: string;
+  rotatedFromHash?: string;
   isRecovery?: boolean;
   recoveryParticipantKey?: string;
 }
@@ -500,7 +508,13 @@ export interface SessionRecoveryRequestRecord {
 export interface RecoveryAuditLogRecord {
   id: string;
   eventId: string;
-  action: 'recovery_issued' | 'invite_revoked' | 'ack_corrected' | 'request_dismissed';
+  action:
+    | 'recovery_issued'
+    | 'link_rotated'
+    | 'invite_revoked'
+    | 'ack_corrected'
+    | 'request_dismissed'
+    | 'participant_suspended';
   actorEmail: string;
   targetLabel: string;
   note: string;

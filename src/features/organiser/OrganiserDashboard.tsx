@@ -10,6 +10,7 @@ import {
   ExternalLink,
   Gamepad2,
   History,
+  LifeBuoy,
   Link2,
   Lock,
   Megaphone,
@@ -36,8 +37,12 @@ import {
   PlatformUser,
   SantaGroup,
 } from '../../types/rbac';
-import { InvitationRecord } from '../../types/secretSanta';
 import {
+  InvitationRecord,
+  SessionRecoveryRequestRecord,
+} from '../../types/secretSanta';
+import {
+  dismissGroupRecoveryRequest,
   duplicateSantaGroup,
   fetchGroupAggregateDeliveryOverview,
   fetchMyGrantForGroup,
@@ -47,12 +52,14 @@ import {
   listGroupInvitations,
   listGroupJoinRequests,
   listGroupMembers,
+  listGroupRecoveryRequests,
   listManagedGroupsForUser,
   postGroupAnnouncement,
   regenerateGroupInviteCode,
   removeGroupMemberPreMatch,
   reviewGroupJoinRequest,
   revokeGroupInvitation,
+  rotateGroupParticipantInvitation,
   runGroupMatchingWithExclusions,
   updateSantaGroup,
 } from '../../services/rbacService';
@@ -78,6 +85,7 @@ type OrganiserSection =
   | 'create'
   | 'participants'
   | 'invites'
+  | 'recovery'
   | 'rules'
   | 'matching'
   | 'schedule'
@@ -115,6 +123,7 @@ export const OrganiserDashboard: React.FC<OrganiserDashboardProps> = ({
   // Scoped group operational data
   const [members, setMembers] = useState<GroupMembership[]>([]);
   const [invitations, setInvitations] = useState<InvitationRecord[]>([]);
+  const [recoveryRequests, setRecoveryRequests] = useState<SessionRecoveryRequestRecord[]>([]);
   const [joinRequests, setJoinRequests] = useState<GroupJoinRequest[]>([]);
   const [announcements, setAnnouncements] = useState<GroupAnnouncement[]>([]);
   const [auditLogs, setAuditLogs] = useState<PlatformAuditLog[]>([]);
@@ -131,6 +140,10 @@ export const OrganiserDashboard: React.FC<OrganiserDashboardProps> = ({
   // Form states for selected group
   const [personalInviteLabel, setPersonalInviteLabel] = useState('');
   const [lastPersonalLink, setLastPersonalLink] = useState<string | null>(null);
+  const [rotateTargetKey, setRotateTargetKey] = useState('');
+  const [rotateReasonNote, setRotateReasonNote] = useState('');
+  const [lastRotatedLink, setLastRotatedLink] = useState<string | null>(null);
+  const [perReqTargetKey, setPerReqTargetKey] = useState<Record<string, string>>({});
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [annTitle, setAnnTitle] = useState('');
   const [annBody, setAnnBody] = useState('');
@@ -193,10 +206,11 @@ export const OrganiserDashboard: React.FC<OrganiserDashboardProps> = ({
     setEditGiftExchangeAt(toDatetimeLocal(selectedGroup.giftExchangeAt));
 
     try {
-      const [gGrant, mList, invList, jrList, annList, logList, overview] = await Promise.all([
+      const [gGrant, mList, invList, recList, jrList, annList, logList, overview] = await Promise.all([
         fetchMyGrantForGroup(selectedGroup.id, actor.id, actor.email),
         listGroupMembers(selectedGroup.id).catch(() => []),
         listGroupInvitations(selectedGroup.id).catch(() => []),
+        listGroupRecoveryRequests(selectedGroup.id).catch(() => []),
         listGroupJoinRequests(selectedGroup.id).catch(() => []),
         listGroupAnnouncements(selectedGroup.id).catch(() => []),
         listGroupAuditLogs(selectedGroup.id).catch(() => []),
@@ -205,6 +219,7 @@ export const OrganiserDashboard: React.FC<OrganiserDashboardProps> = ({
       setGrant(gGrant);
       setMembers(mList);
       setInvitations(invList);
+      setRecoveryRequests(recList);
       setJoinRequests(jrList);
       setAnnouncements(annList);
       setAuditLogs(logList);
@@ -212,7 +227,7 @@ export const OrganiserDashboard: React.FC<OrganiserDashboardProps> = ({
     } catch {
       // keep existing state
     }
-  }, [actor.id, selectedGroup]);
+  }, [actor.id, actor.email, selectedGroup]);
 
   useEffect(() => {
     void loadSelectedGroupDetails();
@@ -344,13 +359,51 @@ export const OrganiserDashboard: React.FC<OrganiserDashboardProps> = ({
       playPopSound();
       setNotice({
         type: 'ok',
-        text: 'Personal one-time invitation link created! Share it privately with your guest.',
+        text: 'Reusable personal invitation link created! Anyone with this link can access that participant account across devices until revoked or rotated.',
       });
       void loadSelectedGroupDetails();
     } catch (err) {
       setNotice({
         type: 'err',
         text: err instanceof Error ? err.message : 'Could not create personal invite link.',
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRotateMemberLink = async (
+    targetParticipantKey: string,
+    targetLabel: string,
+    oldTokenHash?: string,
+    recoveryRequestId?: string
+  ) => {
+    if (!selectedGroup || !targetParticipantKey) return;
+    setBusy(true);
+    setNotice(null);
+    try {
+      const res = await rotateGroupParticipantInvitation({
+        actor,
+        group: selectedGroup,
+        targetParticipantKey,
+        targetLabel,
+        oldTokenHash,
+        reasonNote: rotateReasonNote || 'Head Elf Organiser rotated personal invitation link.',
+        recoveryRequestId,
+      });
+      setLastPersonalLink(res.inviteUrl);
+      setLastRotatedLink(res.inviteUrl);
+      setRotateReasonNote('');
+      playChimeSound();
+      setNotice({
+        type: 'ok',
+        text: `Issued a new personal invitation link for ${targetLabel} and revoked the previous link across all devices.`,
+      });
+      void loadSelectedGroupDetails();
+    } catch (err) {
+      setNotice({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Could not rotate personal invitation link.',
       });
     } finally {
       setBusy(false);
@@ -435,6 +488,7 @@ export const OrganiserDashboard: React.FC<OrganiserDashboardProps> = ({
 
   const joinedMembers = members.filter((m) => m.status === 'JOINED');
   const pendingJoinReqs = joinRequests.filter((r) => r.status === 'pending');
+  const pendingRecoveryReqs = recoveryRequests.filter((r) => r.status === 'pending');
   const missingProfiles = joinedMembers.filter((m) => !m.profileComplete).length;
   const missingAddresses = joinedMembers.filter((m) => !m.addressComplete).length;
   const groupInviteUrl = selectedGroup
@@ -446,6 +500,7 @@ export const OrganiserDashboard: React.FC<OrganiserDashboardProps> = ({
     { id: 'create', label: 'Create Group', icon: Plus },
     { id: 'participants', label: `Participants (${joinedMembers.length})`, icon: UserCheck, requiresGroup: true },
     { id: 'invites', label: 'Invites', icon: Link2, requiresGroup: true },
+    { id: 'recovery', label: `Recovery (${pendingRecoveryReqs.length})`, icon: LifeBuoy, requiresGroup: true },
     { id: 'rules', label: 'Budget & Rules', icon: Wallet, requiresGroup: true },
     { id: 'matching', label: 'Matching', icon: Shuffle, requiresGroup: true },
     { id: 'schedule', label: 'Reveal Schedule', icon: Calendar, requiresGroup: true },
@@ -968,18 +1023,25 @@ export const OrganiserDashboard: React.FC<OrganiserDashboardProps> = ({
             </div>
           </div>
 
-          {/* 2. Personal Account Invitation Link */}
+          {/* 2. Personal Reusable Invitation Link */}
           <form
             onSubmit={handleCreatePersonalInvite}
             className="rounded-2xl bg-white border border-slate-200 p-4 space-y-3"
           >
             <div>
               <h4 className="font-bold text-sm text-slate-900">
-                2. Personal One-Time Invitation Link
+                2. Personal Invitation Link (Reusable Across Devices)
               </h4>
               <p className="text-xs text-slate-500">
-                Creates a private 256-bit one-time link (/join?token=...) for a specific guest.
+                Creates a private 256-bit personal link (/join?token=...) permanently bound to one participant until revoked or rotated.
               </p>
+            </div>
+
+            <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-950 flex items-start gap-2">
+              <ShieldAlert className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+              <span>
+                Anyone with this personal link can access this participant&apos;s Secret Santa account until it is revoked or rotated.
+              </span>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -1017,41 +1079,251 @@ export const OrganiserDashboard: React.FC<OrganiserDashboardProps> = ({
 
             {invitations.length > 0 && (
               <div className="divide-y divide-slate-100 border-t border-slate-200 pt-2">
-                {invitations.map((inv) => (
-                  <div
-                    key={inv.tokenHash}
-                    className="py-2 flex items-center justify-between gap-2 text-xs"
-                  >
-                    <div>
-                      <span className="font-bold text-slate-900">{inv.label}</span>
-                      <span className="text-slate-500 ml-2">
-                        Status: {inv.status} · Created {inv.createdAt.toLocaleDateString()}
-                      </span>
+                {invitations.map((inv) => {
+                  const boundMember = inv.participantKey
+                    ? members.find((m) => m.participantKey === inv.participantKey)
+                    : undefined;
+                  return (
+                    <div
+                      key={inv.tokenHash}
+                      className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+                    >
+                      <div>
+                        <span className="font-bold text-slate-900">
+                          {inv.label}
+                          {boundMember ? ` (${boundMember.displayName})` : ''}
+                        </span>
+                        <span className="text-slate-500 ml-2">
+                          Status: {inv.status} · Created {inv.createdAt.toLocaleDateString()}
+                          {inv.lastUsedAt ? ` · Last used ${inv.lastUsedAt.toLocaleDateString()}` : ''}
+                        </span>
+                      </div>
+                      {inv.status !== 'revoked' && canDo('INVITE_MANAGE') && (
+                        <div className="flex items-center gap-2">
+                          {inv.participantKey && (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() =>
+                                void handleRotateMemberLink(
+                                  inv.participantKey,
+                                  boundMember?.displayName || inv.label,
+                                  inv.tokenHash
+                                )
+                              }
+                              className="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-semibold inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <RefreshCw className="w-3 h-3" />
+                              Rotate Link
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={async () => {
+                              setBusy(true);
+                              try {
+                                await revokeGroupInvitation(actor, selectedGroup.id, inv.tokenHash, inv.label);
+                                void loadSelectedGroupDetails();
+                              } finally {
+                                setBusy(false);
+                              }
+                            }}
+                            className="text-rose-600 hover:text-rose-800 font-semibold inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            Revoke
+                          </button>
+                        </div>
+                      )}
                     </div>
-                    {inv.status === 'pending' && canDo('INVITE_MANAGE') && (
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={async () => {
-                          setBusy(true);
-                          try {
-                            await revokeGroupInvitation(actor, selectedGroup.id, inv.tokenHash, inv.label);
-                            void loadSelectedGroupDetails();
-                          } finally {
-                            setBusy(false);
-                          }
-                        }}
-                        className="text-rose-600 hover:text-rose-800 font-semibold inline-flex items-center gap-1 cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        Revoke
-                      </button>
-                    )}
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </form>
+        </div>
+      )}
+
+      {/* SECTION: SCOPED LINK ROTATION & RECOVERY REQUESTS */}
+      {section === 'recovery' && selectedGroup && (
+        <div className="space-y-5">
+          <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-3">
+            <div className="flex items-center gap-2">
+              <LifeBuoy className="w-4 h-4 text-rose-600" />
+              <h4 className="font-bold text-sm text-slate-900">
+                Rotate Participant Personal Link ({selectedGroup.name})
+              </h4>
+            </div>
+            <p className="text-xs text-slate-600">
+              Issue a fresh personal link for any joined participant in this group while immediately revoking their previous token across all devices.
+            </p>
+
+            {!canDo('INVITE_MANAGE') ? (
+              <p className="text-xs text-amber-800 font-semibold">
+                You need the Manage Invitations permission to rotate or revoke personal links.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <select
+                  value={rotateTargetKey}
+                  onChange={(e) => setRotateTargetKey(e.target.value)}
+                  className="min-h-[40px] rounded-xl border border-slate-300 bg-white px-3 text-xs"
+                >
+                  <option value="">Select member in {selectedGroup.name}...</option>
+                  {joinedMembers.map((m) => (
+                    <option key={m.id} value={m.participantKey}>
+                      {m.displayName}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="text"
+                  value={rotateReasonNote}
+                  onChange={(e) => setRotateReasonNote(e.target.value)}
+                  placeholder="Note (e.g. Lost old phone link)"
+                  maxLength={200}
+                  className="min-h-[40px] rounded-xl border border-slate-300 bg-white px-3 text-xs"
+                />
+                <button
+                  type="button"
+                  disabled={busy || !rotateTargetKey}
+                  onClick={() => {
+                    const target = joinedMembers.find((m) => m.participantKey === rotateTargetKey);
+                    if (target) {
+                      void handleRotateMemberLink(target.participantKey, target.displayName);
+                    }
+                  }}
+                  className="min-h-[40px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-45 text-white text-xs font-bold cursor-pointer"
+                >
+                  Rotate &amp; Generate New Link
+                </button>
+              </div>
+            )}
+
+            {lastRotatedLink && (
+              <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 flex flex-wrap items-center justify-between gap-2">
+                <code className="text-xs text-emerald-950 break-all">{lastRotatedLink}</code>
+                <button
+                  type="button"
+                  onClick={() => copyText(lastRotatedLink, 'rotated-link')}
+                  className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0"
+                >
+                  {copiedKey === 'rotated-link' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  Copy
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-2.5">
+            <h4 className="font-bold text-sm text-slate-900">
+              Replacement Link Requests ({recoveryRequests.length})
+            </h4>
+            {recoveryRequests.length === 0 ? (
+              <p className="text-xs text-slate-500 rounded-xl border border-slate-200 p-4 text-center">
+                No replacement link requests filed for &ldquo;{selectedGroup.name}&rdquo;.
+              </p>
+            ) : (
+              recoveryRequests.map((req) => {
+                const match = joinedMembers.find(
+                  (m) => m.displayName.trim().toLowerCase() === req.requestedName.trim().toLowerCase()
+                );
+                const chosenKey = perReqTargetKey[req.id] ?? match?.participantKey ?? '';
+                return (
+                  <div
+                    key={req.id}
+                    className={`rounded-2xl border p-3.5 space-y-2 ${
+                      req.status === 'pending'
+                        ? 'border-amber-200 bg-amber-50/40'
+                        : 'border-slate-200 bg-white'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span className="font-bold text-sm text-slate-900">{req.requestedName}</span>
+                        <span
+                          className={`ml-2 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                            req.status === 'pending'
+                              ? 'bg-amber-100 text-amber-800'
+                              : req.status === 'resolved'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : 'bg-slate-100 text-slate-600'
+                          }`}
+                        >
+                          {req.status}
+                        </span>
+                        {req.verificationHint && (
+                          <p className="text-xs text-slate-600 mt-0.5">Hint: {req.verificationHint}</p>
+                        )}
+                      </div>
+                      <span className="text-[11px] text-slate-400">
+                        {req.createdAt.toLocaleString()}
+                      </span>
+                    </div>
+
+                    {req.status === 'pending' && canDo('INVITE_MANAGE') && (
+                      <div className="flex flex-wrap items-center gap-2 pt-1.5 border-t border-amber-200/70">
+                        <select
+                          value={chosenKey}
+                          onChange={(e) =>
+                            setPerReqTargetKey((prev) => ({ ...prev, [req.id]: e.target.value }))
+                          }
+                          className="min-h-[36px] rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
+                        >
+                          <option value="">Select member...</option>
+                          {joinedMembers.map((m) => (
+                            <option key={m.id} value={m.participantKey}>
+                              {m.displayName}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          disabled={busy || !chosenKey}
+                          onClick={() => {
+                            const target = joinedMembers.find((m) => m.participantKey === chosenKey);
+                            if (target) {
+                              void handleRotateMemberLink(
+                                target.participantKey,
+                                target.displayName,
+                                undefined,
+                                req.id
+                              );
+                            }
+                          }}
+                          className="min-h-[36px] px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-45 text-white text-xs font-semibold cursor-pointer"
+                        >
+                          Rotate &amp; Send New Link
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={async () => {
+                            setBusy(true);
+                            try {
+                              await dismissGroupRecoveryRequest({
+                                actor,
+                                groupId: selectedGroup.id,
+                                requestId: req.id,
+                                requestedName: req.requestedName,
+                              });
+                              void loadSelectedGroupDetails();
+                            } finally {
+                              setBusy(false);
+                            }
+                          }}
+                          className="min-h-[36px] px-3 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                        >
+                          Dismiss
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
         </div>
       )}
 

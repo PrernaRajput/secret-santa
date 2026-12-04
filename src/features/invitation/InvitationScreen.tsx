@@ -312,7 +312,7 @@ export const InvitationScreen: React.FC<InvitationScreenProps> = ({
                 className='inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300 hover:text-amber-200 underline underline-offset-2 cursor-pointer'
               >
                 <LifeBuoy className='w-3.5 h-3.5' />
-                Request a fresh 24-hour recovery link
+                Request a replacement personal link
               </button>
             </div>
           </div>
@@ -343,7 +343,7 @@ export const InvitationScreen: React.FC<InvitationScreenProps> = ({
                     className='inline-flex items-center gap-1.5 text-xs text-stone-400 hover:text-stone-200 transition-colors cursor-pointer'
                   >
                     <KeyRound className='w-3.5 h-3.5' />
-                    Have a personal invitation or recovery link?
+                    Have a personal invitation link?
                   </button>
                 ) : (
                   <form
@@ -354,7 +354,7 @@ export const InvitationScreen: React.FC<InvitationScreenProps> = ({
                       type='text'
                       value={manualToken}
                       onChange={(e) => setManualToken(e.target.value)}
-                      placeholder='Paste your invitation/recovery link or 64-char token...'
+                      placeholder='Paste your personal invitation link or 64-char token...'
                       className='flex-1 bg-transparent px-3 py-2 text-sm text-white placeholder:text-stone-500 focus:outline-none'
                     />
                     <button
@@ -362,7 +362,7 @@ export const InvitationScreen: React.FC<InvitationScreenProps> = ({
                       disabled={redeeming}
                       className='px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-stone-950 font-semibold text-sm transition-colors cursor-pointer whitespace-nowrap'
                     >
-                      {redeeming ? "Checking..." : "Redeem"}
+                      {redeeming ? "Checking..." : "Open"}
                     </button>
                   </form>
                 )}
@@ -379,7 +379,7 @@ export const InvitationScreen: React.FC<InvitationScreenProps> = ({
                 className='inline-flex items-center gap-1.5 text-xs text-amber-300/85 hover:text-amber-200 transition-colors cursor-pointer'
               >
                 <LifeBuoy className='w-3.5 h-3.5' />
-                Lost your invitation or switched devices?
+                Misplaced your link or need a new one?
               </button>
             </div>
           </div>

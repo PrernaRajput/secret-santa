@@ -26,6 +26,7 @@ import {THEME_CONFIGS} from "./components/themes/ThemeConfig";
 import {ThemeBackdrop} from "./components/themes/ThemeBackdrop";
 import {ThemeCarousel} from "./components/themes/ThemeCarousel";
 import {InvitationScreen} from "./features/invitation/InvitationScreen";
+import {ReturningParticipantCard} from "./features/invitation/ReturningParticipantCard";
 import {StartScreen} from "./features/start/StartScreen";
 import {JoinQuestionScreen} from "./features/participation/JoinQuestionScreen";
 import {isAvatarId} from "./data/avatars";
@@ -388,114 +389,152 @@ export default function App() {
         return;
       }
 
-      // Personal invitation or 24-hour recovery link (/join?token=... or /?token=...)
+      // Personal invitation link (/join?token=... or /?token=...) — reusable across browsers & devices
       try {
         const claim = await validateAndClaimInvitation(parsed.token);
-        if (claim.ok && claim.participantKey && claim.tokenHash) {
-          const targetGroupId = claim.eventId || DEFAULT_EVENT_ID;
-          setHasPersonalToken(true);
-          setActiveGroupId(targetGroupId);
-          setParticipantKey(claim.participantKey);
-          setInvitationHash(claim.tokenHash);
-          setInviteLabel(claim.label);
-          setInviteError(null);
-          try {
-            window.sessionStorage.setItem(
-              groupSessionKeyStore(targetGroupId),
-              claim.participantKey,
-            );
-          } catch {
-            // ignore
-          }
-          if (claim.isRecovery) {
-            try {
-              const restored = await fetchParticipantProfile(
-                claim.participantKey,
-              );
-              if (restored) {
-                setParticipant(restored);
-                setSelectedAvatarId(restored.avatarId);
-                setGenderFilter(restored.genderPreference);
-                setTheme(restored.selectedTheme);
-                setInvitationHash(restored.invitationHash || claim.tokenHash);
-                try {
-                  window.sessionStorage.setItem(
-                    groupDraftStore(targetGroupId),
-                    JSON.stringify(restored),
-                  );
-                } catch {
-                  // ignore
-                }
-                const [restoredGroup, restoredEvent] = await Promise.all([
-                  fetchSantaGroup(targetGroupId).catch(() => null),
-                  fetchEvent(targetGroupId).catch(() => null),
-                ]);
-                const fallbackTemplate = buildDefaultEventTemplate();
-                const updatedSaved = saveParticipantGroupSession({
-                  groupId: targetGroupId,
-                  slug: restoredGroup?.slug || targetGroupId,
-                  name:
-                    restoredGroup?.name ||
-                    restoredEvent?.name ||
-                    "Secret Santa",
-                  theme: restoredGroup?.theme || restored.selectedTheme,
-                  status:
-                    restoredGroup?.status ||
-                    (restoredEvent?.isMatched
-                      ? "MATCHED"
-                      : restoredEvent?.registrationOpen === false
-                        ? "REGISTRATION_CLOSED"
-                        : "REGISTRATION_OPEN"),
-                  participantKey: restored.id,
-                  participantName: restored.name,
-                  avatarId: restored.avatarId,
-                  isMatched: Boolean(
-                    restoredGroup?.isMatched ?? restoredEvent?.isMatched,
-                  ),
-                  recipientRevealAt:
-                    restoredGroup?.recipientRevealAt ||
-                    restoredEvent?.gifteeRevealAt ||
-                    fallbackTemplate.gifteeRevealAt,
-                  senderRevealAt:
-                    restoredGroup?.senderRevealAt ||
-                    restoredEvent?.santaIdentityRevealAt ||
-                    null,
-                  joinedAt: new Date(),
-                });
-                setSavedGroups(updatedSaved);
-                if (restored.hasJoined) {
-                  setStep("hub");
-                }
-              } else {
-                setHasPersonalToken(false);
-                setInviteError(
-                  "We found your recovery link, but your participant profile could not be loaded. Please contact your organizer.",
-                );
-              }
-            } catch {
-              setHasPersonalToken(false);
-              setInviteError(
-                "Could not restore your profile from this recovery link. Please try refreshing or contact your organizer.",
-              );
-            }
-          }
-        } else {
+        if (!claim.ok || !claim.participantKey || !claim.tokenHash) {
           setHasPersonalToken(false);
           setInviteError(
             claim.reason || "Could not validate your invitation link.",
           );
+          if (claim.revoked || claim.suspended || claim.expired) {
+            try {
+              window.sessionStorage.removeItem(groupSessionKeyStore(activeGroupId));
+            } catch {
+              // ignore
+            }
+          }
+          setStep("invitation");
+          return;
+        }
+
+        // Establish HttpOnly signed session cookie on the Express backend
+        try {
+          const authRes = await fetch("/api/auth/invitation", {
+            method: "POST",
+            credentials: "include",
+            headers: {
+              "Content-Type": "application/json",
+              "X-Requested-With": "SecretSantaApp",
+            },
+            body: JSON.stringify({token: parsed.token}),
+          });
+          if (authRes.status === 403 || authRes.status === 401) {
+            const errBody = await authRes.json().catch(() => ({}));
+            if (errBody.revoked || errBody.suspended || errBody.expired) {
+              setHasPersonalToken(false);
+              setInviteError(
+                errBody.error || "This invitation link is no longer active.",
+              );
+              setStep("invitation");
+              return;
+            }
+          }
+        } catch {
+          // Proceed with Firestore claim result if session cookie API is temporarily unavailable
+        }
+
+        const targetGroupId = claim.eventId || DEFAULT_EVENT_ID;
+        setHasPersonalToken(true);
+        setActiveGroupId(targetGroupId);
+        setParticipantKey(claim.participantKey);
+        setInvitationHash(claim.tokenHash);
+        setInviteLabel(claim.label);
+        setInviteError(null);
+        try {
+          window.sessionStorage.setItem(ACTIVE_GROUP_STORE, targetGroupId);
+          window.sessionStorage.setItem(
+            groupSessionKeyStore(targetGroupId),
+            claim.participantKey,
+          );
+        } catch {
+          // ignore
+        }
+
+        const restored =
+          claim.profile !== undefined
+            ? claim.profile
+            : await fetchParticipantProfile(claim.participantKey).catch(() => null);
+
+        if (restored) {
+          setParticipant(restored);
+          setSelectedAvatarId(restored.avatarId);
+          setGenderFilter(restored.genderPreference);
+          setTheme(restored.selectedTheme);
+          setInvitationHash(restored.invitationHash || claim.tokenHash);
+          try {
+            window.sessionStorage.setItem(
+              groupDraftStore(targetGroupId),
+              JSON.stringify(restored),
+            );
+          } catch {
+            // ignore
+          }
+          const [restoredGroup, restoredEvent] = await Promise.all([
+            fetchSantaGroup(targetGroupId).catch(() => null),
+            fetchEvent(targetGroupId).catch(() => null),
+          ]);
+          const fallbackTemplate = buildDefaultEventTemplate();
+          const updatedSaved = saveParticipantGroupSession({
+            groupId: targetGroupId,
+            slug: restoredGroup?.slug || targetGroupId,
+            name:
+              restoredGroup?.name ||
+              restoredEvent?.name ||
+              "Secret Santa",
+            theme: restoredGroup?.theme || restored.selectedTheme,
+            status:
+              restoredGroup?.status ||
+              (restoredEvent?.isMatched
+                ? "MATCHED"
+                : restoredEvent?.registrationOpen === false
+                  ? "REGISTRATION_CLOSED"
+                  : "REGISTRATION_OPEN"),
+            participantKey: restored.id,
+            participantName: restored.name || claim.label || "Secret Santa Guest",
+            avatarId: restored.avatarId,
+            isMatched: Boolean(
+              restoredGroup?.isMatched ?? restoredEvent?.isMatched,
+            ),
+            recipientRevealAt:
+              restoredGroup?.recipientRevealAt ||
+              restoredEvent?.gifteeRevealAt ||
+              fallbackTemplate.gifteeRevealAt,
+            senderRevealAt:
+              restoredGroup?.senderRevealAt ||
+              restoredEvent?.santaIdentityRevealAt ||
+              null,
+            joinedAt: new Date(),
+          });
+          setSavedGroups(updatedSaved);
+
+          if (restored.hasJoined) {
+            setStep("returning");
+          } else {
+            // Incomplete onboarding draft resumed from Firestore across devices
+            setStep(restored.avatarId ? "details" : "start");
+          }
+        } else {
+          setParticipant(null);
+          try {
+            window.sessionStorage.removeItem(groupDraftStore(targetGroupId));
+          } catch {
+            // ignore
+          }
+          setStep("invitation");
         }
       } catch {
         setHasPersonalToken(false);
         setInviteError(
-          "Could not verify this invitation or recovery link right now. Please check your connection or request a fresh recovery link below.",
+          "Could not verify this invitation link right now. Please check your connection or request a replacement link below.",
         );
+        setStep("invitation");
       }
     },
-    [],
+    [activeGroupId],
   );
 
-  // Process URL /g/{slug}/invite?code=..., /join?token=..., /?token=... OR restore active browser-tab session
+  // Process URL /g/{slug}/invite?code=..., /join?token=..., /?token=... OR restore active HttpOnly session
   useEffect(() => {
     let mounted = true;
 
@@ -512,6 +551,55 @@ export default function App() {
         return;
       }
 
+      // Restore authenticated session from HttpOnly cookie first
+      try {
+        const meRes = await fetch("/api/participants/me", {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+        });
+        if (meRes.ok) {
+          const meData = await meRes.json().catch(() => null);
+          if (mounted && meData?.ok && meData.authenticated && meData.participantKey) {
+            const targetGroupId = String(meData.eventId || DEFAULT_EVENT_ID);
+            setActiveGroupId(targetGroupId);
+            setHasPersonalToken(true);
+            setParticipantKey(meData.participantKey);
+            if (meData.label) setInviteLabel(String(meData.label));
+            try {
+              window.sessionStorage.setItem(ACTIVE_GROUP_STORE, targetGroupId);
+              window.sessionStorage.setItem(
+                groupSessionKeyStore(targetGroupId),
+                meData.participantKey,
+              );
+            } catch {
+              // ignore
+            }
+            const liveProfile = await fetchParticipantProfile(meData.participantKey).catch(
+              () => null,
+            );
+            const resolvedProfile = liveProfile || (meData.profile as ParticipantProfile | null);
+            if (mounted && resolvedProfile) {
+              setParticipant(resolvedProfile);
+              setSelectedAvatarId(resolvedProfile.avatarId);
+              setGenderFilter(resolvedProfile.genderPreference);
+              setTheme(resolvedProfile.selectedTheme);
+              if (resolvedProfile.invitationHash) {
+                setInvitationHash(resolvedProfile.invitationHash);
+              }
+              if (resolvedProfile.hasJoined) {
+                setStep("hub");
+              } else {
+                setStep(resolvedProfile.avatarId ? "details" : "start");
+              }
+            }
+            return;
+          }
+        }
+      } catch {
+        // Cookie session unavailable; inspect active browser-tab session below
+      }
+
       // Attempt to resume existing session for active group within this browser tab
       const keyStore = groupSessionKeyStore(activeGroupId);
       const draftStore = groupDraftStore(activeGroupId);
@@ -521,7 +609,7 @@ export default function App() {
           setParticipantKey(existingKey);
           const remoteProfile = await fetchParticipantProfile(existingKey);
           if (!mounted) return;
-          if (remoteProfile) {
+          if (remoteProfile && !remoteProfile.isSuspended) {
             setParticipant(remoteProfile);
             setSelectedAvatarId(remoteProfile.avatarId);
             setGenderFilter(remoteProfile.genderPreference);
@@ -588,8 +676,6 @@ export default function App() {
 
   const handleSaveAvatar = async () => {
     if (!isAvatarId(selectedAvatarId)) throw new Error("Choose a valid avatar");
-    // New participants are persisted with their completed details below. Existing
-    // participants use the same profile API; no gender is inferred from the artwork.
     if (participant && participantKey && isLiveFirestoreEvent) {
       await saveParticipantProfile(participantKey, {
         eventId: event.id, invitationHash, name: participant.name,
@@ -598,6 +684,43 @@ export default function App() {
         avatarId: selectedAvatarId, genderPreference: participant.genderPreference,
         selectedTheme: theme, hasJoined: participant.hasJoined,
       });
+    } else if (
+      !participant &&
+      hasPersonalToken &&
+      participantKey &&
+      invitationHash &&
+      isLiveFirestoreEvent &&
+      event.registrationOpen &&
+      !event.isMatched
+    ) {
+      // Persist incomplete onboarding draft so switching browsers/devices mid-flow keeps progress
+      const draftProfile: ParticipantProfile = {
+        id: participantKey,
+        eventId: event.id,
+        invitationHash,
+        name: (inviteLabel || "").trim().slice(0, 100),
+        address: EMPTY_ADDRESS,
+        hobbies: [],
+        amazonWishlistUrl: "",
+        avatarId: selectedAvatarId,
+        genderPreference: genderFilter,
+        selectedTheme: theme,
+        hasJoined: false,
+        onboardingCompleted: false,
+      };
+      await saveParticipantProfile(participantKey, {
+        eventId: event.id,
+        invitationHash,
+        name: draftProfile.name,
+        address: draftProfile.address,
+        hobbies: draftProfile.hobbies,
+        amazonWishlistUrl: "",
+        avatarId: selectedAvatarId,
+        genderPreference: genderFilter,
+        selectedTheme: theme,
+        hasJoined: false,
+      });
+      setParticipant(draftProfile);
     }
     if (participant) {
       const updated = { ...participant, avatarId: selectedAvatarId };
@@ -607,6 +730,29 @@ export default function App() {
     try {
       window.sessionStorage.setItem(`santa-avatar:${event.id}:${participantKey || 'draft'}`, selectedAvatarId);
     } catch { /* optional cache */ }
+  };
+
+  const handleSwitchInvitationSession = async () => {
+    try {
+      await fetch("/api/auth/logout", {
+        method: "POST",
+        credentials: "include",
+        headers: {"X-Requested-With": "SecretSantaApp"},
+      });
+    } catch {
+      // ignore offline logout failure
+    }
+    try {
+      window.sessionStorage.removeItem(groupSessionKeyStore(activeGroupId));
+      window.sessionStorage.removeItem(groupDraftStore(activeGroupId));
+    } catch {
+      // ignore
+    }
+    setParticipant(null);
+    setHasPersonalToken(false);
+    setInvitationHash("");
+    setInviteLabel(undefined);
+    setStep("invitation");
   };
 
   const handleSaveDetails = async (formData: {
@@ -932,6 +1078,21 @@ export default function App() {
             }`}
           >
             <AnimatePresence mode='wait'>
+              {step === "returning" && participant && (
+                <ReturningParticipantCard
+                  key='returning'
+                  theme={theme}
+                  event={event}
+                  participant={participant}
+                  onEnterWorkshop={() => {
+                    setHubTab("home");
+                    setStep("hub");
+                  }}
+                  onViewDetails={() => setStep("details")}
+                  onSwitchAccount={() => void handleSwitchInvitationSession()}
+                />
+              )}
+
               {step === "start" && (
                 <StartScreen
                   key='start'

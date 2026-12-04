@@ -132,6 +132,19 @@ service cloud.firestore {
         && isValidOptionalString(addr.phone, 20);
     }
 
+    function isValidAddressDraft(addr) {
+      return addr is map
+        && addr.keys().hasAll(['line1', 'line2', 'landmark', 'city', 'state', 'postalCode', 'phone'])
+        && addr.keys().hasOnly(['line1', 'line2', 'landmark', 'city', 'state', 'postalCode', 'phone'])
+        && isValidOptionalString(addr.line1, 200)
+        && isValidOptionalString(addr.line2, 200)
+        && isValidOptionalString(addr.landmark, 120)
+        && isValidOptionalString(addr.city, 80)
+        && isValidOptionalString(addr.state, 80)
+        && isValidOptionalString(addr.postalCode, 12)
+        && isValidOptionalString(addr.phone, 20);
+    }
+
     function isValidHobbies(hobbies) {
       return hobbies is list
         && hobbies.size() >= 1
@@ -424,19 +437,25 @@ service cloud.firestore {
     function isValidInvitation(data) {
       return data.keys().hasAll(['eventId', 'label', 'status', 'participantKey', 'expiresAt', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly([
-          'eventId', 'label', 'status', 'participantKey', 'expiresAt',
-          'createdAt', 'updatedAt', 'claimedAt', 'isRecovery', 'recoveryParticipantKey'
+          'eventId', 'label', 'status', 'participantKey', 'reusable', 'createdBy',
+          'rotatedFromHash', 'expiresAt', 'createdAt', 'updatedAt', 'claimedAt',
+          'lastUsedAt', 'revokedAt', 'isRecovery', 'recoveryParticipantKey'
         ])
         && isValidId(data.eventId)
         && isValidOptionalString(data.label, 100)
-        && data.status in ['pending', 'claimed', 'revoked']
+        && data.status in ['pending', 'active', 'claimed', 'revoked']
         && (data.participantKey == '' || isValidHashId(data.participantKey))
+        && (!('reusable' in data) || data.reusable is bool)
+        && (!('createdBy' in data) || data.createdBy == '' || isValidId(data.createdBy))
+        && (!('rotatedFromHash' in data) || data.rotatedFromHash == '' || isValidHashId(data.rotatedFromHash))
         && (!('isRecovery' in data) || data.isRecovery is bool)
         && (!('recoveryParticipantKey' in data) || data.recoveryParticipantKey == '' || isValidHashId(data.recoveryParticipantKey))
         && data.expiresAt is timestamp
         && data.createdAt is timestamp
         && data.updatedAt is timestamp
-        && (!('claimedAt' in data) || data.claimedAt == null || data.claimedAt is timestamp);
+        && (!('claimedAt' in data) || data.claimedAt == null || data.claimedAt is timestamp)
+        && (!('lastUsedAt' in data) || data.lastUsedAt == null || data.lastUsedAt is timestamp)
+        && (!('revokedAt' in data) || data.revokedAt == null || data.revokedAt is timestamp);
     }
 
     function isValidWishlistUrl(value) {
@@ -453,18 +472,28 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'eventId', 'invitationHash', 'name', 'address', 'hobbies',
           'avatarId', 'genderPreference', 'selectedTheme', 'hasJoined',
-          'hasGoldenDetectiveCrown', 'amazonWishlistUrl', 'createdAt', 'updatedAt'
+          'onboardingCompleted', 'isSuspended', 'hasGoldenDetectiveCrown',
+          'amazonWishlistUrl', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.eventId)
         && (data.invitationHash == '' || isValidHashId(data.invitationHash))
-        && isValidNonEmptyString(data.name, 1, 100)
-        && isValidAddress(data.address)
-        && isValidHobbies(data.hobbies)
+        && (
+          (data.hasJoined == true
+            && isValidNonEmptyString(data.name, 1, 100)
+            && isValidAddress(data.address)
+            && isValidHobbies(data.hobbies))
+          || (data.hasJoined == false
+            && isValidOptionalString(data.name, 100)
+            && isValidAddressDraft(data.address)
+            && isValidBoundedStringList(data.hobbies, 5, 40))
+        )
         && (!('amazonWishlistUrl' in data) || isValidWishlistUrl(data.amazonWishlistUrl))
         && isValidId(data.avatarId)
         && data.genderPreference in ['all', 'female', 'male', 'neutral']
         && data.selectedTheme in ['santa', 'chocolate', 'funny']
         && data.hasJoined is bool
+        && (!('onboardingCompleted' in data) || data.onboardingCompleted is bool)
+        && (!('isSuspended' in data) || data.isSuspended is bool)
         && (!('hasGoldenDetectiveCrown' in data) || data.hasGoldenDetectiveCrown is bool)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -795,7 +824,7 @@ service cloud.firestore {
       return data.keys().hasAll(['eventId', 'action', 'actorEmail', 'targetLabel', 'note', 'createdAt'])
         && data.keys().hasOnly(['eventId', 'action', 'actorEmail', 'targetLabel', 'note', 'createdAt'])
         && isValidId(data.eventId)
-        && data.action in ['recovery_issued', 'invite_revoked', 'ack_corrected', 'request_dismissed']
+        && data.action in ['recovery_issued', 'invite_revoked', 'link_rotated', 'participant_suspended', 'ack_corrected', 'request_dismissed']
         && isValidNonEmptyString(data.actorEmail, 3, 160)
         && isValidNonEmptyString(data.targetLabel, 1, 120)
         && isValidOptionalString(data.note, 300)
@@ -1106,14 +1135,51 @@ service cloud.firestore {
             hasGroupPermission(groupId, 'INVITE_MANAGE')
             || (
               existing().status == 'pending'
+              && (!('revokedAt' in existing()) || existing().revokedAt == null)
               && existing().expiresAt > request.time
-              && incoming().status == 'claimed'
+              && incoming().status in ['active', 'claimed']
               && isValidHashId(incoming().participantKey)
+              && (!('reusable' in incoming()) || incoming().reusable == true)
               && incoming().claimedAt == request.time
-              && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'participantKey', 'claimedAt', 'updatedAt'])
+              && (!('lastUsedAt' in incoming()) || incoming().lastUsedAt == request.time)
+              && (!('revokedAt' in incoming()) || incoming().revokedAt == null)
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'status', 'participantKey', 'claimedAt', 'lastUsedAt', 'reusable', 'updatedAt'
+              ])
+            )
+            || (
+              existing().status in ['active', 'claimed']
+              && isValidHashId(existing().participantKey)
+              && (!('reusable' in existing()) || existing().reusable == true)
+              && (!('revokedAt' in existing()) || existing().revokedAt == null)
+              && existing().expiresAt > request.time
+              && incoming().status == existing().status
+              && incoming().participantKey == existing().participantKey
+              && incoming().lastUsedAt == request.time
+              && incoming().diff(existing()).affectedKeys().hasOnly(['lastUsedAt', 'updatedAt'])
             )
           );
         allow delete: if isValidId(groupId) && isValidHashId(tokenHash) && hasGroupPermission(groupId, 'INVITE_MANAGE');
+      }
+
+      // Group-Scoped Recovery Requests Queue (for Organisers with INVITE_MANAGE and Admins)
+      match /recoveryRequests/{requestId} {
+        allow get, list: if isValidId(groupId) && hasGroupPermission(groupId, 'INVITE_MANAGE');
+        allow create: if isValidId(groupId)
+          && isValidId(requestId)
+          && isValidRecoveryRequest(incoming())
+          && incoming().eventId == groupId
+          && incoming().status == 'pending'
+          && !('resolvedBy' in incoming())
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/groups/$(groupId));
+        allow update: if isValidId(groupId)
+          && isValidId(requestId)
+          && isValidRecoveryRequest(incoming())
+          && hasGroupPermission(groupId, 'INVITE_MANAGE')
+          && incoming().eventId == existing().eventId
+          && incoming().createdAt == existing().createdAt;
+        allow delete: if isValidId(groupId) && isValidId(requestId) && hasGroupPermission(groupId, 'INVITE_MANAGE');
       }
 
       // Discoverable Group Join Requests
@@ -1223,7 +1289,7 @@ service cloud.firestore {
       allow delete: if isValidId(eventId) && isAdmin();
     }
 
-    // Invitations Collection (One-time initial & short-lived recovery tokens)
+    // Invitations Collection (Reusable personal links & credential rotation records)
     match /invitations/{tokenHash} {
       allow get: if isValidHashId(tokenHash);
       allow list: if isAdmin();
@@ -1242,16 +1308,33 @@ service cloud.firestore {
           hasGroupPermission(existing().eventId, 'INVITE_MANAGE')
           || (
             existing().status == 'pending'
+            && (!('revokedAt' in existing()) || existing().revokedAt == null)
             && existing().expiresAt > request.time
-            && incoming().status == 'claimed'
+            && incoming().status in ['active', 'claimed']
             && isValidHashId(incoming().participantKey)
             && (
               !('isRecovery' in existing())
               || existing().isRecovery == false
               || incoming().participantKey == existing().recoveryParticipantKey
             )
+            && (!('reusable' in incoming()) || incoming().reusable == true)
             && incoming().claimedAt == request.time
-            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'participantKey', 'claimedAt', 'updatedAt'])
+            && (!('lastUsedAt' in incoming()) || incoming().lastUsedAt == request.time)
+            && (!('revokedAt' in incoming()) || incoming().revokedAt == null)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'participantKey', 'claimedAt', 'lastUsedAt', 'reusable', 'updatedAt'
+            ])
+          )
+          || (
+            existing().status in ['active', 'claimed']
+            && isValidHashId(existing().participantKey)
+            && (!('reusable' in existing()) || existing().reusable == true)
+            && (!('revokedAt' in existing()) || existing().revokedAt == null)
+            && existing().expiresAt > request.time
+            && incoming().status == existing().status
+            && incoming().participantKey == existing().participantKey
+            && incoming().lastUsedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['lastUsedAt', 'updatedAt'])
           )
         );
       allow delete: if isValidHashId(tokenHash) && isAdmin();
@@ -1269,6 +1352,7 @@ service cloud.firestore {
           isAdmin()
           || (
             (!('hasGoldenDetectiveCrown' in incoming()) || incoming().hasGoldenDetectiveCrown == false)
+            && (!('isSuspended' in incoming()) || incoming().isSuspended == false)
             && exists(/databases/$(database)/documents/events/$(incoming().eventId))
             && get(/databases/$(database)/documents/events/$(incoming().eventId)).data.registrationOpen == true
             && get(/databases/$(database)/documents/events/$(incoming().eventId)).data.isMatched == false
@@ -1277,20 +1361,39 @@ service cloud.firestore {
       allow update: if isValidHashId(participantKey)
         && isValidParticipant(incoming())
         && incoming().eventId == existing().eventId
-        && incoming().invitationHash == existing().invitationHash
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
           isAdmin()
-          // Action 1: Participant profile / theme edit (cannot self-grant crown)
+          // Action 1: Admin or scoped Organiser rotates participant's personal invitation link hash
           || (
-            incoming().diff(existing()).affectedKeys().hasOnly([
-              'name', 'address', 'hobbies', 'amazonWishlistUrl', 'avatarId', 'genderPreference', 'selectedTheme', 'hasJoined', 'updatedAt'
+            hasGroupPermission(existing().eventId, 'INVITE_MANAGE')
+            && isValidHashId(incoming().invitationHash)
+            && existsAfter(/databases/$(database)/documents/invitations/$(incoming().invitationHash))
+            && incoming().diff(existing()).affectedKeys().hasOnly(['invitationHash', 'updatedAt'])
+          )
+          // Action 2: Admin or scoped Organiser suspends or reactivates participant
+          || (
+            hasGroupPermission(existing().eventId, 'MEMBER_MANAGE')
+            && incoming().invitationHash == existing().invitationHash
+            && incoming().isSuspended is bool
+            && incoming().diff(existing()).affectedKeys().hasOnly(['isSuspended', 'updatedAt'])
+          )
+          // Action 3: Active participant profile / onboarding / theme edit (cannot self-grant crown or unsuspend)
+          || (
+            incoming().invitationHash == existing().invitationHash
+            && (!('isSuspended' in existing()) || existing().isSuspended == false)
+            && (!('isSuspended' in incoming()) || incoming().isSuspended == false)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'address', 'hobbies', 'amazonWishlistUrl', 'avatarId',
+              'genderPreference', 'selectedTheme', 'hasJoined', 'onboardingCompleted', 'updatedAt'
             ])
           )
-          // Action 2: Claim permanent Golden Detective Crown after Reveal Day with recorded detective guess
+          // Action 4: Claim permanent Golden Detective Crown after Reveal Day with recorded detective guess
           || (
-            incoming().diff(existing()).affectedKeys().hasOnly(['hasGoldenDetectiveCrown', 'updatedAt'])
+            incoming().invitationHash == existing().invitationHash
+            && (!('isSuspended' in existing()) || existing().isSuspended == false)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['hasGoldenDetectiveCrown', 'updatedAt'])
             && incoming().hasGoldenDetectiveCrown == true
             && exists(/databases/$(database)/documents/events/$(existing().eventId))
             && get(/databases/$(database)/documents/events/$(existing().eventId)).data.isMatched == true
@@ -1823,9 +1926,10 @@ service cloud.firestore {
       allow delete: if isValidHashId(participantKey) && isAdmin();
     }
 
-    // FEATURE 12: Secure Session Recovery Requests & Admin Audit Logs
+    // FEATURE 12: Secure Session Recovery Requests & Scoped Audit Logs
     match /recoveryRequests/{requestId} {
-      allow get, list: if isAdmin();
+      allow get: if isValidId(requestId) && hasGroupPermission(existing().eventId, 'INVITE_MANAGE');
+      allow list: if isAdmin();
       allow create: if isValidId(requestId)
         && isValidRecoveryRequest(incoming())
         && incoming().status == 'pending'
@@ -1838,17 +1942,18 @@ service cloud.firestore {
         );
       allow update: if isValidId(requestId)
         && isValidRecoveryRequest(incoming())
-        && isAdmin()
+        && hasGroupPermission(existing().eventId, 'INVITE_MANAGE')
         && incoming().eventId == existing().eventId
         && incoming().createdAt == existing().createdAt;
-      allow delete: if isValidId(requestId) && isAdmin();
+      allow delete: if isValidId(requestId) && hasGroupPermission(existing().eventId, 'INVITE_MANAGE');
     }
 
     match /recoveryAuditLogs/{logId} {
-      allow get, list: if isAdmin();
+      allow get: if isValidId(logId) && hasGroupPermission(existing().eventId, 'INVITE_MANAGE');
+      allow list: if isAdmin();
       allow create: if isValidId(logId)
         && isValidRecoveryAuditLog(incoming())
-        && isAdmin()
+        && hasGroupPermission(incoming().eventId, 'INVITE_MANAGE')
         && incoming().createdAt == request.time;
       allow update: if false;
       allow delete: if false;
