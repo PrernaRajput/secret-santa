@@ -8,16 +8,9 @@ export function WorkshopScooterLoader({
   label = "Loading Santa’s workshop…",
 }: WorkshopScooterLoaderProps) {
   const containerClass =
-    variant === "card"
-      ? "w-full max-w-3xl mx-auto rounded-[28px] bg-slate-950/90 p-8 flex items-center justify-center min-h-[240px]"
-      : variant === "lightCard"
-        ? "mx-auto w-full max-w-3xl rounded-3xl bg-white/90 p-8 flex items-center justify-center min-h-[240px]"
-        : "fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-6";
-
-  const imageShadowClass =
-    variant === "lightCard"
-      ? "drop-shadow-[0_10px_20px_rgba(15,23,42,0.18)]"
-      : "drop-shadow-[0_14px_26px_rgba(0,0,0,0.45)]";
+    variant === "overlay"
+      ? "fixed inset-0 z-50 flex items-center justify-center p-6 bg-transparent pointer-events-none"
+      : "w-full max-w-3xl mx-auto p-8 flex items-center justify-center min-h-[240px] bg-transparent";
 
   return (
     <div role="status" aria-live="polite" className={containerClass}>
@@ -30,7 +23,7 @@ export function WorkshopScooterLoader({
         loading="eager"
         decoding="async"
         referrerPolicy="no-referrer"
-        className={`w-44 sm:w-56 h-auto object-contain select-none pointer-events-none ${imageShadowClass}`}
+        className="w-44 sm:w-56 h-auto object-contain select-none pointer-events-none drop-shadow-[0_12px_22px_rgba(0,0,0,0.35)]"
       />
       <span className="sr-only">{label}</span>
     </div>
