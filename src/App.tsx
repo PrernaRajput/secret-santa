@@ -22,6 +22,7 @@ import {generateSecureTokenHex, sha256Hex} from "./utils/crypto";
 import {playPopSound, setSoundMuted} from "./utils/sound";
 import {ErrorBoundary} from "./components/common/ErrorBoundary";
 import {DesiSantaLoader} from "./components/loading/DesiSantaLoader";
+import {WorkshopScooterLoader} from "./components/loading/WorkshopScooterLoader";
 import {THEME_CONFIGS} from "./components/themes/ThemeConfig";
 import {ThemeBackdrop} from "./components/themes/ThemeBackdrop";
 import {ThemeCarousel} from "./components/themes/ThemeCarousel";
@@ -1077,7 +1078,7 @@ export default function App() {
               step === "hub" ? "justify-start" : "justify-center"
             }`}
           >
-            <Suspense fallback={<div role="status" className="mx-auto w-full max-w-3xl rounded-3xl bg-white/90 p-8 text-center text-indigo-950">Loading Santa’s next step…</div>}>
+            <Suspense fallback={<WorkshopScooterLoader variant="lightCard" label="Loading Santa’s next step…" />}>
             <AnimatePresence mode='wait'>
               {step === "returning" && participant && (
                 <ReturningParticipantCard
@@ -1142,7 +1143,7 @@ export default function App() {
               )}
 
               {step === "hub" && participant && (
-                <Suspense key="CountdownAndRevealHub" fallback={<div role="status" className="w-full max-w-3xl mx-auto rounded-[28px] bg-slate-950/90 p-8 text-center text-white">Loading Santa’s workshop…</div>}>
+                <Suspense key="CountdownAndRevealHub" fallback={<WorkshopScooterLoader variant="card" />}>
                   <CountdownAndRevealHub
                     key='hub'
                     theme={theme}
@@ -1169,7 +1170,7 @@ export default function App() {
 
       {/* The 1% Santa Secret — Full-Website Hidden Golden Christmas World Transformation */}
       {participant && goldenWorldActive && (
-        <Suspense key="GoldenWorldOverlay" fallback={<div role="status" className="fixed inset-0 z-50 bg-slate-950/80 flex items-center justify-center p-6 text-white">Loading Santa’s workshop…</div>}>
+        <Suspense key="GoldenWorldOverlay" fallback={<WorkshopScooterLoader variant="overlay" />}>
           <GoldenWorldOverlay
             active={goldenWorldActive}
             participantName={participant.name}
@@ -1181,7 +1182,7 @@ export default function App() {
 
       {/* My Christmas Groups Multi-Group Switcher Modal */}
       {showMyGroups && (
-        <Suspense key="MyChristmasGroupsModal" fallback={<div role="status" className="fixed inset-0 z-50 bg-slate-950/80 flex items-center justify-center p-6 text-white">Loading Santa’s workshop…</div>}>
+        <Suspense key="MyChristmasGroupsModal" fallback={<WorkshopScooterLoader variant="overlay" />}>
           <MyChristmasGroupsModal
             activeGroupId={activeGroupId}
             savedGroups={savedGroups}
@@ -1199,7 +1200,7 @@ export default function App() {
 
       {/* Role-Aware Admin (Supreme Santa) & Organiser (Head Elf) Console Modal */}
       {showAdmin && (
-        <Suspense key="AdminDashboard" fallback={<div role="status" className="fixed inset-0 z-50 bg-slate-950/80 flex items-center justify-center p-6 text-white">Loading Santa’s workshop…</div>}>
+        <Suspense key="AdminDashboard" fallback={<WorkshopScooterLoader variant="overlay" />}>
           <AdminDashboard
             event={event}
             isLiveEvent={isLiveFirestoreEvent}
