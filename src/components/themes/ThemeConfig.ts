@@ -24,6 +24,9 @@ export interface ThemeTokens {
   scratchSecondary: string;
   scratchTextColor: string;
   scratchLabel: string;
+  homeTabLabel: string;
+  workshopTabLabel: string;
+  handbookTabLabel: string;
   carouselDockClass: string;
 }
 
@@ -57,6 +60,9 @@ export const THEME_CONFIGS: Record<ThemeId, ThemeTokens> = {
     scratchSecondary: '#94a3b8',
     scratchTextColor: '#1e293b',
     scratchLabel: 'SCRATCH SILVER FOIL',
+    homeTabLabel: "Santa's Den",
+    workshopTabLabel: "Santa's Playhouse",
+    handbookTabLabel: "Santa's Handbook",
     carouselDockClass:
       'bg-white/85 backdrop-blur-xl border-t-2 border-x-2 border-white shadow-[0_-10px_35px_rgba(30,27,75,0.35)]',
   },
@@ -89,6 +95,9 @@ export const THEME_CONFIGS: Record<ThemeId, ThemeTokens> = {
     scratchSecondary: '#b45309',
     scratchTextColor: '#451a03',
     scratchLabel: 'PEEL GOLDEN WRAPPER',
+    homeTabLabel: 'Cocoa Cottage',
+    workshopTabLabel: 'The Chocolate Factory',
+    handbookTabLabel: 'The Sweet Guide',
     carouselDockClass:
       'bg-[#4a2311]/92 backdrop-blur-xl border-t-2 border-x-2 border-[#c69563] shadow-[0_-10px_35px_rgba(26,10,3,0.65)]',
   },
@@ -121,6 +130,9 @@ export const THEME_CONFIGS: Record<ThemeId, ThemeTokens> = {
     scratchSecondary: '#db2777',
     scratchTextColor: '#fffbeb',
     scratchLabel: 'SCRATCH DHAMAKA FOIL',
+    homeTabLabel: 'Ho Ho Headquarters',
+    workshopTabLabel: 'The Mischief Factory',
+    handbookTabLabel: 'Wait, How Does This Work?!',
     carouselDockClass:
       'bg-gradient-to-r from-[#581c87]/92 via-[#831843]/92 to-[#7c2d12]/92 backdrop-blur-xl border-t-2 border-x-2 border-amber-400 shadow-[0_-10px_35px_rgba(112,26,117,0.65)]',
   },

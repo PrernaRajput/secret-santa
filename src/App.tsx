@@ -1,6 +1,6 @@
-import {lazy, Suspense, useCallback, useEffect, useState} from "react";
+import {lazy, Suspense, useCallback, useEffect, useRef, useState} from "react";
 import {AnimatePresence, motion} from "motion/react";
-import {Home, Shield, Sparkles, Users, Volume2, VolumeX} from "lucide-react";
+import {BookOpen, Check, Home, MoreVertical, Shield, Sparkles, Users, Volume2, VolumeX} from "lucide-react";
 import {
   AppStep,
   GenderCategory,
@@ -119,7 +119,36 @@ export default function App() {
   const [muted, setMuted] = useState(false);
   const [muteToggleTick, setMuteToggleTick] = useState(0);
   const [step, setStep] = useState<AppStep>("invitation");
-  const [hubTab, setHubTab] = useState<"home" | "workshop">("home");
+  const [hubTab, setHubTab] = useState<"home" | "workshop" | "handbook">("home");
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const mobileNavRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    const handlePointerDown = (event: MouseEvent | TouchEvent) => {
+      if (
+        mobileNavRef.current &&
+        !mobileNavRef.current.contains(event.target as Node)
+      ) {
+        setMobileNavOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMobileNavOpen(false);
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("touchstart", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("touchstart", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [mobileNavOpen]);
+
+  useEffect(() => {
+    setMobileNavOpen(false);
+  }, [step]);
   const [showAdmin, setShowAdmin] = useState(false);
   const [showMyGroups, setShowMyGroups] = useState(false);
   const [activeGroupId, setActiveGroupId] = useState<string>(
@@ -886,7 +915,7 @@ export default function App() {
 
           {/* Clean Top Bar (3-zone layout) */}
           <header
-            className={`relative z-20 shrink-0 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-4 pb-2 flex items-center justify-between gap-4 transition-colors duration-500 ${
+            className={`relative z-30 shrink-0 w-full max-w-7xl mx-auto px-3 sm:px-6 pt-3 sm:pt-4 pb-2 flex items-center justify-between gap-2 sm:gap-3 transition-colors duration-500 ${
               goldenWorldActive ? "text-amber-100" : ""
             }`}
           >
@@ -900,16 +929,16 @@ export default function App() {
                   setStep("start");
                 }
               }}
-              className='font-display text-lg sm:text-xl font-bold text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.6)] whitespace-nowrap shrink-0 cursor-pointer'
+              className='font-display text-base sm:text-xl font-bold text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.6)] whitespace-nowrap min-w-0 truncate cursor-pointer'
             >
               Secret Santa 🎅
             </button>
 
-            {/* Primary Navigation: Home / Workshop tabs once joined; Onboarding Breadcrumb before joining */}
+            {/* Desktop Primary Navigation: Home / Workshop / Handbook tabs once joined */}
             {step === "hub" && participant ? (
               <nav
                 aria-label='Primary Views'
-                className='hidden sm:flex items-center p-1 rounded-full bg-black/35 backdrop-blur-md border border-white/20 shadow-md'
+                className='hidden lg:flex items-center p-1 rounded-full bg-black/35 backdrop-blur-md border border-white/20 shadow-md'
               >
                 <button
                   type='button'
@@ -918,14 +947,14 @@ export default function App() {
                     setHubTab("home");
                   }}
                   aria-current={hubTab === "home" ? "page" : undefined}
-                  className={`min-h-[36px] px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                  className={`min-h-[36px] px-3.5 py-1.5 rounded-full text-xs xl:text-sm font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
                     hubTab === "home"
                       ? "bg-white text-slate-900 shadow-sm"
                       : "text-white/85 hover:text-white hover:bg-white/10"
                   }`}
                 >
-                  <Home className='w-3.5 h-3.5' />
-                  Home
+                  <Home className='w-3.5 h-3.5 shrink-0' />
+                  {THEME_CONFIGS[theme].homeTabLabel}
                 </button>
                 <button
                   type='button'
@@ -934,19 +963,35 @@ export default function App() {
                     setHubTab("workshop");
                   }}
                   aria-current={hubTab === "workshop" ? "page" : undefined}
-                  className={`min-h-[36px] px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                  className={`min-h-[36px] px-3.5 py-1.5 rounded-full text-xs xl:text-sm font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
                     hubTab === "workshop"
                       ? "bg-white text-slate-900 shadow-sm"
                       : "text-white/85 hover:text-white hover:bg-white/10"
                   }`}
                 >
-                  <Sparkles className='w-3.5 h-3.5 text-amber-500' />
-                  Workshop
+                  <Sparkles className='w-3.5 h-3.5 text-amber-500 shrink-0' />
+                  {THEME_CONFIGS[theme].workshopTabLabel}
+                </button>
+                <button
+                  type='button'
+                  onClick={() => {
+                    playPopSound();
+                    setHubTab("handbook");
+                  }}
+                  aria-current={hubTab === "handbook" ? "page" : undefined}
+                  className={`min-h-[36px] px-3.5 py-1.5 rounded-full text-xs xl:text-sm font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                    hubTab === "handbook"
+                      ? "bg-white text-slate-900 shadow-sm"
+                      : "text-white/85 hover:text-white hover:bg-white/10"
+                  }`}
+                >
+                  <BookOpen className='w-3.5 h-3.5 text-sky-500 shrink-0' />
+                  {THEME_CONFIGS[theme].handbookTabLabel}
                 </button>
               </nav>
             ) : null}
 
-            <div className='flex items-center gap-2 shrink-0'>
+            <div className='flex items-center gap-1.5 sm:gap-2 shrink-0'>
               <div className='relative flex items-center justify-center'>
                 <AnimatePresence>
                   {muteToggleTick > 0 && (
@@ -984,7 +1029,7 @@ export default function App() {
                   }
                   transition={{duration: 0.42, ease: "easeOut"}}
                   key={`mute-btn-${muteToggleTick}`}
-                  className={`relative z-10 w-10 h-10 rounded-full backdrop-blur-md border text-white flex items-center justify-center transition-colors cursor-pointer ${
+                  className={`relative z-10 w-9 h-9 sm:w-10 sm:h-10 rounded-full backdrop-blur-md border text-white flex items-center justify-center transition-colors cursor-pointer ${
                     muted
                       ? "bg-rose-950/60 hover:bg-rose-900/70 border-rose-300/45 text-rose-100"
                       : "bg-black/35 hover:bg-black/50 border-white/25 text-white"
@@ -1004,9 +1049,11 @@ export default function App() {
                   playPopSound();
                   setShowMyGroups(true);
                 }}
-                className='min-h-[40px] px-3.5 py-1.5 rounded-full bg-black/35 hover:bg-black/50 backdrop-blur-md border border-white/20 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap'
+                aria-label='My Christmas Groups'
+                title='My Groups'
+                className='min-h-[36px] sm:min-h-[40px] px-2.5 sm:px-3.5 py-1.5 rounded-full bg-black/35 hover:bg-black/50 backdrop-blur-md border border-white/20 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap'
               >
-                <Users className='w-3.5 h-3.5 text-emerald-300' />
+                <Users className='w-3.5 h-3.5 text-emerald-300 shrink-0' />
                 <span className='hidden sm:inline'>My Groups</span>
                 {savedGroups.length > 0 && (
                   <span className='font-mono-tabular text-[11px] bg-white/20 px-1.5 py-0.5 rounded-full'>
@@ -1018,59 +1065,130 @@ export default function App() {
               <button
                 type='button'
                 onClick={() => setShowAdmin(true)}
-                className='min-h-[40px] px-3.5 py-1.5 rounded-full bg-black/35 hover:bg-black/50 backdrop-blur-md border border-white/20 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap'
+                aria-label='Open Console'
+                title='Console'
+                className='min-h-[36px] sm:min-h-[40px] px-2.5 sm:px-3.5 py-1.5 rounded-full bg-black/35 hover:bg-black/50 backdrop-blur-md border border-white/20 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap'
               >
-                <Shield className='w-3.5 h-3.5 text-amber-300' />
-                Console
+                <Shield className='w-3.5 h-3.5 text-amber-300 shrink-0' />
+                <span className='hidden sm:inline'>Console</span>
               </button>
+
+              {/* Mobile & Tablet Kebab Navigation Dropdown */}
+              {step === "hub" && participant && (
+                <div ref={mobileNavRef} className='relative lg:hidden'>
+                  <button
+                    type='button'
+                    onClick={() => {
+                      playPopSound();
+                      setMobileNavOpen((prev) => !prev);
+                    }}
+                    aria-label='Open navigation menu'
+                    aria-haspopup='menu'
+                    aria-expanded={mobileNavOpen}
+                    className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full backdrop-blur-md border flex items-center justify-center transition-colors cursor-pointer ${
+                      mobileNavOpen
+                        ? "bg-white text-slate-900 border-white shadow-md"
+                        : "bg-black/35 hover:bg-black/50 border-white/25 text-white"
+                    }`}
+                  >
+                    <MoreVertical className='w-4 h-4' />
+                  </button>
+
+                  <AnimatePresence>
+                    {mobileNavOpen && (
+                      <motion.div
+                        role='menu'
+                        aria-label='Primary Views'
+                        initial={{opacity: 0, y: -8, scale: 0.96}}
+                        animate={{opacity: 1, y: 0, scale: 1}}
+                        exit={{opacity: 0, y: -6, scale: 0.96}}
+                        transition={{duration: 0.16, ease: "easeOut"}}
+                        className='absolute right-0 mt-2 w-64 max-w-[calc(100vw-2rem)] p-1.5 rounded-2xl bg-slate-950/92 backdrop-blur-xl border border-white/20 shadow-[0_18px_40px_rgba(0,0,0,0.55)] z-50 origin-top-right'
+                      >
+                        <button
+                          type='button'
+                          role='menuitemradio'
+                          aria-checked={hubTab === "home"}
+                          onClick={() => {
+                            playPopSound();
+                            setHubTab("home");
+                            setMobileNavOpen(false);
+                          }}
+                          className={`w-full min-h-[42px] px-3 py-2 rounded-xl text-left text-sm font-bold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                            hubTab === "home"
+                              ? "bg-white text-slate-900 shadow-sm"
+                              : "text-white/90 hover:bg-white/10"
+                          }`}
+                        >
+                          <span className='inline-flex items-center gap-2.5 min-w-0'>
+                            <Home className='w-4 h-4 shrink-0' />
+                            <span className='truncate'>
+                              {THEME_CONFIGS[theme].homeTabLabel}
+                            </span>
+                          </span>
+                          {hubTab === "home" && (
+                            <Check className='w-4 h-4 shrink-0 text-emerald-600' />
+                          )}
+                        </button>
+
+                        <button
+                          type='button'
+                          role='menuitemradio'
+                          aria-checked={hubTab === "workshop"}
+                          onClick={() => {
+                            playPopSound();
+                            setHubTab("workshop");
+                            setMobileNavOpen(false);
+                          }}
+                          className={`w-full min-h-[42px] px-3 py-2 rounded-xl text-left text-sm font-bold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                            hubTab === "workshop"
+                              ? "bg-white text-slate-900 shadow-sm"
+                              : "text-white/90 hover:bg-white/10"
+                          }`}
+                        >
+                          <span className='inline-flex items-center gap-2.5 min-w-0'>
+                            <Sparkles className='w-4 h-4 text-amber-500 shrink-0' />
+                            <span className='truncate'>
+                              {THEME_CONFIGS[theme].workshopTabLabel}
+                            </span>
+                          </span>
+                          {hubTab === "workshop" && (
+                            <Check className='w-4 h-4 shrink-0 text-emerald-600' />
+                          )}
+                        </button>
+
+                        <button
+                          type='button'
+                          role='menuitemradio'
+                          aria-checked={hubTab === "handbook"}
+                          onClick={() => {
+                            playPopSound();
+                            setHubTab("handbook");
+                            setMobileNavOpen(false);
+                          }}
+                          className={`w-full min-h-[42px] px-3 py-2 rounded-xl text-left text-sm font-bold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                            hubTab === "handbook"
+                              ? "bg-white text-slate-900 shadow-sm"
+                              : "text-white/90 hover:bg-white/10"
+                          }`}
+                        >
+                          <span className='inline-flex items-center gap-2.5 min-w-0'>
+                            <BookOpen className='w-4 h-4 text-sky-400 shrink-0' />
+                            <span className='truncate'>
+                              {THEME_CONFIGS[theme].handbookTabLabel}
+                            </span>
+                          </span>
+                          {hubTab === "handbook" && (
+                            <Check className='w-4 h-4 shrink-0 text-emerald-600' />
+                          )}
+                        </button>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              )}
             </div>
           </header>
-
-          {/* Mobile Primary Tab Switcher (Home / Workshop) */}
-          {step === "hub" && participant && (
-            <div className='relative z-20 shrink-0 sm:hidden w-full max-w-md mx-auto px-4 pt-1 pb-2'>
-              <div
-                role='tablist'
-                aria-label='Primary Views'
-                className='grid grid-cols-2 p-1 rounded-full bg-black/35 backdrop-blur-md border border-white/20 shadow-md'
-              >
-                <button
-                  type='button'
-                  role='tab'
-                  aria-selected={hubTab === "home"}
-                  onClick={() => {
-                    playPopSound();
-                    setHubTab("home");
-                  }}
-                  className={`min-h-[38px] px-3 py-1.5 rounded-full text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                    hubTab === "home"
-                      ? "bg-white text-slate-900 shadow-sm"
-                      : "text-white/85 hover:text-white"
-                  }`}
-                >
-                  <Home className='w-3.5 h-3.5' />
-                  Home
-                </button>
-                <button
-                  type='button'
-                  role='tab'
-                  aria-selected={hubTab === "workshop"}
-                  onClick={() => {
-                    playPopSound();
-                    setHubTab("workshop");
-                  }}
-                  className={`min-h-[38px] px-3 py-1.5 rounded-full text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                    hubTab === "workshop"
-                      ? "bg-white text-slate-900 shadow-sm"
-                      : "text-white/85 hover:text-white"
-                  }`}
-                >
-                  <Sparkles className='w-3.5 h-3.5 text-amber-500' />
-                  Workshop
-                </button>
-              </div>
-            </div>
-          )}
 
           {/* Main Interactive Screen Canvas (generous bottom padding so floating carousel never overlaps inputs) */}
           <main

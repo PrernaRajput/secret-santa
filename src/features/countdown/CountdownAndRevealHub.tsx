@@ -1,4 +1,4 @@
-import React, {useEffect, useMemo, useState} from "react";
+import React, {lazy, Suspense, useEffect, useMemo, useState} from "react";
 import {motion} from "motion/react";
 import {
   AlertCircle,
@@ -55,16 +55,23 @@ import {
 } from "../../utils/workshopLogic";
 import {GoldenSecretEnvelope} from "../../components/secret/GoldenSecretEnvelope";
 import {SantasWorkshopHub} from "../workshop/SantasWorkshopHub";
+import {WorkshopScooterLoader} from "../../components/loading/WorkshopScooterLoader";
 import {GroupAnnouncement} from "../../types/rbac";
 import {listGroupAnnouncements} from "../../services/rbacService";
+
+const HandbookView = lazy(() =>
+  import("../handbook/HandbookView").then((module) => ({
+    default: module.HandbookView,
+  })),
+);
 
 interface CountdownAndRevealHubProps {
   theme: ThemeId;
   event: SecretSantaEvent;
   participant: ParticipantProfile;
   isLiveFirestoreEvent: boolean;
-  activeTab: "home" | "workshop";
-  onChangeTab: (tab: "home" | "workshop") => void;
+  activeTab: "home" | "workshop" | "handbook";
+  onChangeTab: (tab: "home" | "workshop" | "handbook") => void;
   celebrateOnMount?: boolean;
   onCelebrationComplete?: () => void;
   onEditDetails: () => void;
@@ -1657,6 +1664,25 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = ({
               </div>
             </div>
           </>
+        ) : activeTab === "handbook" ? (
+          /* Complete Feature & User Guide Tab (Theme-Adapted Handbook) */
+          <div className='w-full h-full min-h-0 flex flex-col'>
+            <Suspense
+              fallback={
+                <WorkshopScooterLoader
+                  variant='card'
+                  label={`Loading ${cfg.handbookTabLabel}…`}
+                />
+              }
+            >
+              <HandbookView
+                theme={theme}
+                onGoHome={() => onChangeTab("home")}
+                onGoWorkshop={() => onChangeTab("workshop")}
+                onEditDetails={onEditDetails}
+              />
+            </Suspense>
+          </div>
         ) : (
           /* Dedicated Workshop Tab (Mailbox, Sleigh, Advent Calendar & Games) */
           <div className='w-full h-full min-h-0'>
