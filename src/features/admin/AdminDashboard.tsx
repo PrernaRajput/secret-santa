@@ -1067,10 +1067,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       label: `Co-Admins (${adminAccounts.length + 1})`,
                       icon: UserCheck,
                     },
-                    // PRE-PUBLISH TESTING ONLY — remove tab before publishing
                     {
                       id: "testing" as const,
-                      label: "Testing Resets",
+                      label: "Resets",
                       icon: FlaskConical,
                     },
                   ].map((tab) => {
@@ -1624,7 +1623,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <div className='rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs text-amber-950 flex items-start gap-2.5'>
                   <AlertTriangle className='w-4 h-4 text-amber-700 shrink-0 mt-0.5' />
                   <span>
-                    <strong>Personal Link Portability:</strong> Anyone with this personal link can access that participant&apos;s Secret Santa account across browsers and devices until it is revoked or rotated.
+                    <strong>Personal Link Portability:</strong> Anyone with this
+                    personal link can access that participant&apos;s Secret
+                    Santa account across browsers and devices until it is
+                    revoked or rotated.
                   </span>
                 </div>
 
@@ -1653,8 +1655,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 {lastGeneratedLink && (
                   <div className='rounded-2xl bg-emerald-50 border border-emerald-200 p-4 space-y-2'>
                     <p className='text-xs font-bold text-emerald-900'>
-                      Share this reusable personal invitation link with your guest (only its
-                      SHA-256 hash is stored in Firestore):
+                      Share this reusable personal invitation link with your
+                      guest (only its SHA-256 hash is stored in Firestore):
                     </p>
                     <div className='flex items-center gap-2'>
                       <code className='flex-1 text-xs bg-white border border-emerald-200 rounded-xl px-3 py-2 break-all text-slate-800'>
@@ -1710,7 +1712,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               Hash: {inv.tokenHash.slice(0, 14)}… · Status:{" "}
                               <span
                                 className={
-                                  inv.status === "active" || inv.status === "claimed"
+                                  inv.status === "active" ||
+                                  inv.status === "claimed"
                                     ? "text-emerald-700 font-bold"
                                     : inv.status === "revoked"
                                       ? "text-rose-600 font-bold"
@@ -1734,13 +1737,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   setBusy(true);
                                   setStatusMsg(null);
                                   try {
-                                    const rotated = await rotatePersonalInvitation({
-                                      eventId: activeEventId,
-                                      targetParticipant: boundParticipant,
-                                      actorEmail: adminUser?.email || "admin",
-                                      reasonNote: "Admin rotated personal invitation link.",
-                                      auditAction: "link_rotated",
-                                    });
+                                    const rotated =
+                                      await rotatePersonalInvitation({
+                                        eventId: activeEventId,
+                                        targetParticipant: boundParticipant,
+                                        actorEmail: adminUser?.email || "admin",
+                                        reasonNote:
+                                          "Admin rotated personal invitation link.",
+                                        auditAction: "link_rotated",
+                                      });
                                     setLastGeneratedLink(rotated.inviteUrl);
                                     await loadAdminLists();
                                     playChimeSound();
@@ -1749,7 +1754,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                       text: `Rotated link for ${boundParticipant.name}. Previous link has been revoked across all devices.`,
                                     });
                                   } catch (err) {
-                                    reportError(err, "Could not rotate personal invitation link.");
+                                    reportError(
+                                      err,
+                                      "Could not rotate personal invitation link.",
+                                    );
                                   } finally {
                                     setBusy(false);
                                   }
@@ -2119,7 +2127,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </h3>
                   </div>
                   <p className='text-xs text-slate-600'>
-                    Generates a fresh reusable personal link bound to the verified participant&apos;s exact profile, dislikes, collectibles, and Secret Santa matches while immediately revoking their previous token across all devices.
+                    Generates a fresh reusable personal link bound to the
+                    verified participant&apos;s exact profile, dislikes,
+                    collectibles, and Secret Santa matches while immediately
+                    revoking their previous token across all devices.
                   </p>
 
                   <div className='grid grid-cols-1 sm:grid-cols-3 gap-2.5'>
@@ -2162,7 +2173,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   {lastRecoveryLink && (
                     <div className='rounded-xl bg-emerald-50 border border-emerald-200 p-3 space-y-2'>
                       <p className='text-xs font-bold text-emerald-900'>
-                        Send this replacement personal link directly to the verified participant:
+                        Send this replacement personal link directly to the
+                        verified participant:
                       </p>
                       <div className='flex items-center gap-2'>
                         <code className='flex-1 text-xs bg-white border border-emerald-200 rounded-lg px-2.5 py-2 break-all text-slate-800'>

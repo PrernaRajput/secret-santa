@@ -289,10 +289,21 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = ({
     useState<DeliveryAcknowledgmentRecord | null>(null);
   const [outgoingDelivery, setOutgoingDelivery] =
     useState<DeliveryProgressRecord | null>(null);
-  const [deliverySyncError, setDeliverySyncError] = useState<string | null>(
-    null,
-  );
+  const [channelSyncError, setChannelSyncError] = useState<string | null>(null);
+  const [incomingSyncError, setIncomingSyncError] = useState<string | null>(null);
+  const [ackSyncError, setAckSyncError] = useState<string | null>(null);
+  const [outgoingSyncError, setOutgoingSyncError] = useState<string | null>(null);
+  const deliverySyncError = [channelSyncError, incomingSyncError, ackSyncError, outgoingSyncError]
+    .filter(Boolean).join(' ');
   const [deliveryRetryTick, setDeliveryRetryTick] = useState(0);
+  useEffect(() => {
+    const onReset = () => {
+      setDeliveryRetryTick((tick) => tick + 1);
+      setMatchRetryTick((tick) => tick + 1);
+    };
+    window.addEventListener(WORKSHOP_DATA_RESET_EVENT, onReset);
+    return () => window.removeEventListener(WORKSHOP_DATA_RESET_EVENT, onReset);
+  }, []);
   const [groupAnnouncements, setGroupAnnouncements] = useState<
     GroupAnnouncement[]
   >([]);
@@ -434,18 +445,20 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = ({
 
   // Real-time subscription to participant's opaque incoming assignment handle
   useEffect(() => {
-    setDeliverySyncError(null);
+    setChannelSyncError(null);
+    setIncomingAssignment(null);
     return subscribeToIncomingAssignment(
       participant.id,
       liveMatchedMode,
       (assignment) => {
+        if (assignment) setChannelSyncError(null);
         setIncomingAssignment(assignment);
       },
       (errMsg) => {
-        setDeliverySyncError(errMsg);
+        setChannelSyncError(errMsg);
       },
     );
-  }, [participant.id, liveMatchedMode, deliveryRetryTick]);
+  }, [participant.id, event.id, matchedAtMs, liveMatchedMode, deliveryRetryTick]);
 
   const incomingAssignmentId = useMemo(() => {
     if (liveMatchedMode) {
@@ -467,6 +480,10 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = ({
 
   // Real-time subscription to incoming gift delivery progress & receipt confirmation
   useEffect(() => {
+    setIncomingDelivery(null);
+    setIncomingAck(null);
+    setIncomingSyncError(null);
+    setAckSyncError(null);
     if (!event.deliveryTrackingEnabled || !incomingAssignmentId) {
       setIncomingDelivery(null);
       setIncomingAck(null);
@@ -477,11 +494,12 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = ({
       event.id,
       liveMatchedMode,
       (rec) => {
-        setDeliverySyncError(null);
+        setIncomingSyncError(null);
         setIncomingDelivery(rec);
       },
       (errMsg) => {
-        setDeliverySyncError(errMsg);
+        setIncomingSyncError(errMsg);
+        setIncomingDelivery(null);
       },
     );
     const unsubAck = subscribeToDeliveryAcknowledgment(
@@ -489,10 +507,12 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = ({
       event.id,
       liveMatchedMode,
       (rec) => {
+        setAckSyncError(null);
         setIncomingAck(rec);
       },
       (errMsg) => {
-        setDeliverySyncError((prev) => prev || errMsg);
+        setAckSyncError(errMsg);
+        setIncomingAck(null);
       },
     );
     return () => {
@@ -509,6 +529,8 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = ({
 
   // Real-time subscription to outgoing gift delivery progress (once giftee assignment is known)
   useEffect(() => {
+    setOutgoingDelivery(null);
+    setOutgoingSyncError(null);
     if (!event.deliveryTrackingEnabled || !outgoingAssignmentId) {
       setOutgoingDelivery(null);
       return;
@@ -518,11 +540,12 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = ({
       event.id,
       liveMatchedMode,
       (rec) => {
-        setDeliverySyncError(null);
+        setOutgoingSyncError(null);
         setOutgoingDelivery(rec);
       },
       (errMsg) => {
-        setDeliverySyncError((prev) => prev || errMsg);
+        setOutgoingSyncError(errMsg);
+        setOutgoingDelivery(null);
       },
     );
   }, [
@@ -1353,6 +1376,7 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = ({
                               onClick={() => {
                                 playPopSound();
                                 setDeliveryRetryTick((n) => n + 1);
+                                setMatchRetryTick((n) => n + 1);
                               }}
                               className={`min-h-[34px] px-3 py-1 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${trackerTheme.retryBtn}`}
                             >
@@ -1362,6 +1386,11 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = ({
                           )}
                         </div>
 
+                        <p className={`text-[11px] font-medium ${trackerTheme.subtitle}`}>
+                          {liveMatchedMode
+                            ? "Live delivery updates · incoming and outgoing gifts are tracked separately"
+                            : "Preview only · local demo statuses, not live deliveries"}
+                        </p>
                         {deliverySyncError && (
                           <div
                             className={`rounded-xl border px-3 py-2 text-xs flex items-center gap-2 ${trackerTheme.errorBox}`}
@@ -1377,7 +1406,8 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = ({
                           {/* Incoming Gift Status Card */}
                           {(() => {
                             const waitingIncoming =
-                              liveMatchedMode && !incomingAssignmentId;
+                              !incomingDelivery || incomingDelivery.assignmentId !== incomingAssignmentId ||
+                              incomingDelivery.eventId !== event.id;
                             const stageInfo = getDeliveryStageInfo(
                               incomingDelivery?.stage || "preparing",
                             );
@@ -1431,7 +1461,7 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = ({
                                     className={`font-display text-base font-bold ${trackerTheme.title}`}
                                   >
                                     {waitingIncoming
-                                      ? "Syncing sleigh channel..."
+                                      ? (incomingSyncError || channelSyncError ? "Delivery status unavailable" : "Syncing sleigh channel...")
                                       : `${stageInfo.emoji} ${stageInfo.label}`}
                                   </p>
                                   <div
@@ -1441,7 +1471,7 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = ({
                                       className={`h-full rounded-full bg-gradient-to-r ${trackerTheme.incomingBar} transition-all duration-500`}
                                       style={{
                                         width: waitingIncoming
-                                          ? "12%"
+                                          ? "0%"
                                           : `${pct}%`,
                                       }}
                                     />
@@ -1481,6 +1511,9 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = ({
                             const senderReady =
                               !liveMatchedMode ||
                               (gifteeTimer.expired && Boolean(gifteeMatch));
+                            const waitingOutgoing = !outgoingDelivery ||
+                              outgoingDelivery.assignmentId !== outgoingAssignmentId ||
+                              outgoingDelivery.eventId !== event.id;
                             const stageInfo = getDeliveryStageInfo(
                               outgoingDelivery?.stage || "preparing",
                             );
@@ -1510,7 +1543,7 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = ({
                                       className={`text-[11px] font-mono-tabular font-semibold ${trackerTheme.stepCount}`}
                                     >
                                       {senderReady
-                                        ? `${stageIdx + 1}/${DELIVERY_STAGES.length}`
+                                        ? (waitingOutgoing ? "..." : `${stageIdx + 1}/${DELIVERY_STAGES.length}`)
                                         : "Locked"}
                                     </span>
                                   </div>
@@ -1518,7 +1551,9 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = ({
                                     className={`font-display text-base font-bold truncate ${trackerTheme.title}`}
                                   >
                                     {senderReady
-                                      ? `${stageInfo.emoji} ${stageInfo.label}`
+                                      ? (waitingOutgoing
+                                        ? (outgoingSyncError ? "Delivery status unavailable" : "Syncing sleigh channel...")
+                                        : `${stageInfo.emoji} ${stageInfo.label}`)
                                       : "🔒 Unlocks After Giftee Reveal"}
                                   </p>
                                   <div
@@ -1527,7 +1562,7 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = ({
                                     <div
                                       className={`h-full rounded-full bg-gradient-to-r ${trackerTheme.outgoingBar} transition-all duration-500`}
                                       style={{
-                                        width: senderReady ? `${pct}%` : "0%",
+                                        width: senderReady && !waitingOutgoing ? `${pct}%` : "0%",
                                       }}
                                     />
                                   </div>
@@ -1542,7 +1577,7 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = ({
 
                                 <button
                                   type='button'
-                                  disabled={!senderReady}
+                                  disabled={!senderReady || waitingOutgoing}
                                   onClick={() => {
                                     playPopSound();
                                     jumpToWorkshopFeature("delivery-outgoing");
