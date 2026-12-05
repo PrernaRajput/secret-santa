@@ -2714,6 +2714,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             {/* PRE-PUBLISH TESTING ONLY — TAB 7: TESTING RESETS */}
             {activeTab === "testing" && (
               <AdminTestingResetPanel
+                eventId={activeEventId}
                 participants={participants}
                 isLiveEvent={isLiveEvent}
                 busy={busy}

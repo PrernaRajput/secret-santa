@@ -36,6 +36,16 @@ html:has([data-contained-scroll="true"]) body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Friendly field hints use the form typeface; entered numbers stay tabular. */
+#addr-phone::placeholder,
+#addr-pin::placeholder {
+  font-family: var(--font-sans);
+  font-variant-numeric: normal;
+  font-weight: 400;
+  letter-spacing: normal;
+  opacity: 1;
+}
+
 /* Candy-cane animated progress bar */
 @keyframes candy-stripe-move {
   0% {

@@ -14,6 +14,7 @@ export type AppStep =
 export type ImportProvider = 'blinkit' | 'amazon' | 'zomato' | 'flipkart';
 
 export interface ParticipantAddress {
+  deliveryInstructions?: string;
   line1: string;
   line2: string;
   landmark: string;

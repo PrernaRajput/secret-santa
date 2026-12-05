@@ -122,10 +122,11 @@ service cloud.firestore {
     function isValidAddress(addr) {
       return addr is map
         && addr.keys().hasAll(['line1', 'line2', 'landmark', 'city', 'state', 'postalCode', 'phone'])
-        && addr.keys().hasOnly(['line1', 'line2', 'landmark', 'city', 'state', 'postalCode', 'phone'])
+        && addr.keys().hasOnly(['line1', 'line2', 'landmark', 'city', 'state', 'postalCode', 'phone', 'deliveryInstructions'])
         && isValidNonEmptyString(addr.line1, 3, 200)
         && isValidOptionalString(addr.line2, 200)
         && isValidOptionalString(addr.landmark, 120)
+        && (!('deliveryInstructions' in addr) || isValidOptionalString(addr.deliveryInstructions, 500))
         && isValidNonEmptyString(addr.city, 2, 80)
         && isValidNonEmptyString(addr.state, 2, 80)
         && isValidNonEmptyString(addr.postalCode, 4, 12)
@@ -135,10 +136,11 @@ service cloud.firestore {
     function isValidAddressDraft(addr) {
       return addr is map
         && addr.keys().hasAll(['line1', 'line2', 'landmark', 'city', 'state', 'postalCode', 'phone'])
-        && addr.keys().hasOnly(['line1', 'line2', 'landmark', 'city', 'state', 'postalCode', 'phone'])
+        && addr.keys().hasOnly(['line1', 'line2', 'landmark', 'city', 'state', 'postalCode', 'phone', 'deliveryInstructions'])
         && isValidOptionalString(addr.line1, 200)
         && isValidOptionalString(addr.line2, 200)
         && isValidOptionalString(addr.landmark, 120)
+        && (!('deliveryInstructions' in addr) || isValidOptionalString(addr.deliveryInstructions, 500))
         && isValidOptionalString(addr.city, 80)
         && isValidOptionalString(addr.state, 80)
         && isValidOptionalString(addr.postalCode, 12)
@@ -1579,7 +1581,7 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/events/$(incoming().eventId))
         && get(/databases/$(database)/documents/events/$(incoming().eventId)).data.isMatched == true
         && get(/databases/$(database)/documents/events/$(incoming().eventId)).data.guessingEnabled == true
-        && incoming().guesses.size() <= get(/databases/$(database)/documents/events/$(incoming().eventId)).data.maxGuesses;
+        && incoming().guesses.size() <= get(/databases/$(database)/documents/events/$(incoming().eventId)).data.get('maxGuesses', 1);
       allow update: if isValidHashId(participantKey)
         && isValidSantaGuess(incoming())
         && incoming().eventId == existing().eventId
@@ -1593,7 +1595,7 @@ service cloud.firestore {
             && get(/databases/$(database)/documents/events/$(existing().eventId)).data.isMatched == true
             && get(/databases/$(database)/documents/events/$(existing().eventId)).data.guessingEnabled == true
             && incoming().guesses.size() >= existing().guesses.size()
-            && incoming().guesses.size() <= get(/databases/$(database)/documents/events/$(existing().eventId)).data.maxGuesses
+            && incoming().guesses.size() <= get(/databases/$(database)/documents/events/$(existing().eventId)).data.get('maxGuesses', 1)
             && incoming().diff(existing()).affectedKeys().hasOnly(['guesses', 'updatedAt'])
           )
           // Action 2: Unseal The 1% Santa Secret golden envelope strictly after Reveal Day

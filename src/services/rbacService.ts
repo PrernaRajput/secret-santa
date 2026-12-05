@@ -111,7 +111,7 @@ export function buildDefaultGamesConfig(): GroupGamesConfig {
   return {
     mailboxEnabled: true,
     guessingEnabled: true,
-    maxGuesses: 3,
+    maxGuesses: 1,
     adventEnabled: true,
     wheelEnabled: true,
     elfChallengeEnabled: true,
@@ -146,7 +146,7 @@ function mapGamesConfig(raw: unknown): GroupGamesConfig {
   return {
     mailboxEnabled: g.mailboxEnabled === undefined ? defaults.mailboxEnabled : Boolean(g.mailboxEnabled),
     guessingEnabled: g.guessingEnabled === undefined ? defaults.guessingEnabled : Boolean(g.guessingEnabled),
-    maxGuesses: Math.max(1, Math.min(10, Math.round(Number(g.maxGuesses ?? defaults.maxGuesses) || 3))),
+    maxGuesses: Math.max(1, Math.min(10, Math.round(Number(g.maxGuesses ?? defaults.maxGuesses) || 1))),
     adventEnabled: g.adventEnabled === undefined ? defaults.adventEnabled : Boolean(g.adventEnabled),
     wheelEnabled: g.wheelEnabled === undefined ? defaults.wheelEnabled : Boolean(g.wheelEnabled),
     elfChallengeEnabled:
@@ -285,7 +285,7 @@ function serializeGamesConfigForFirestore(g: GroupGamesConfig) {
   return {
     mailboxEnabled: Boolean(g.mailboxEnabled),
     guessingEnabled: Boolean(g.guessingEnabled),
-    maxGuesses: Math.max(1, Math.min(10, Math.round(g.maxGuesses || 3))),
+    maxGuesses: Math.max(1, Math.min(10, Math.round(g.maxGuesses || 1))),
     adventEnabled: Boolean(g.adventEnabled),
     wheelEnabled: Boolean(g.wheelEnabled),
     elfChallengeEnabled: Boolean(g.elfChallengeEnabled),
@@ -358,7 +358,7 @@ function buildSyncedEventPayload(params: {
     mailboxOpenAt: Timestamp.fromDate(mailboxOpen),
     mailboxCloseAt: Timestamp.fromDate(mailboxClose),
     guessingEnabled: params.gamesConfig.guessingEnabled,
-    maxGuesses: Math.max(1, Math.min(10, Math.round(params.gamesConfig.maxGuesses || 3))),
+    maxGuesses: Math.max(1, Math.min(10, Math.round(params.gamesConfig.maxGuesses || 1))),
     allowDuplicateGuesses: false,
     adventEnabled: params.gamesConfig.adventEnabled,
     adventStartAt: Timestamp.fromDate(adventStart),

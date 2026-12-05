@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import confetti from 'canvas-confetti';
 import { Calendar, Lock, Sparkles, X } from 'lucide-react';
@@ -47,6 +48,8 @@ export const AdventCalendarView: React.FC<AdventCalendarViewProps> = ({
         setUnlocks(list);
         onUnlockChanged?.(list);
       }
+    }).catch(() => {
+      if (active) setErrorMsg('Could not load your Advent progress. Please reopen the calendar to retry.');
     });
     return () => {
       active = false;
@@ -56,6 +59,7 @@ export const AdventCalendarView: React.FC<AdventCalendarViewProps> = ({
   const unlockedDays = useMemo(() => new Set(unlocks.map((u) => u.day)), [unlocks]);
 
   const handleDoorClick = async (surprise: AdventDaySurprise) => {
+    if (openingDay !== null) return;
     setErrorMsg(null);
     const status = getAdventDayStatus(surprise.day, event, serverNow, unlockedDays);
 
@@ -110,6 +114,8 @@ export const AdventCalendarView: React.FC<AdventCalendarViewProps> = ({
       setUnlocks(updated);
       onUnlockChanged?.(updated);
       setActiveSurprise(surprise);
+    } catch {
+      setErrorMsg('Could not open this door. Please try again.');
     } finally {
       setOpeningDay(null);
     }
@@ -165,7 +171,7 @@ export const AdventCalendarView: React.FC<AdventCalendarViewProps> = ({
             <button
               key={surprise.day}
               type="button"
-              disabled={isOpening}
+              disabled={openingDay !== null}
               onClick={() => void handleDoorClick(surprise)}
               aria-label={`Advent Door ${surprise.day}: ${
                 isOpen
@@ -238,7 +244,7 @@ export const AdventCalendarView: React.FC<AdventCalendarViewProps> = ({
       )}
 
       {/* Surprise Reveal Popover Modal */}
-      <AnimatePresence>
+      {createPortal(<AnimatePresence>
         {activeSurprise && (
           <motion.div
             initial={{ opacity: 0 }}
@@ -253,7 +259,7 @@ export const AdventCalendarView: React.FC<AdventCalendarViewProps> = ({
               initial={{ scale: 0.85, rotateY: -25 }}
               animate={{ scale: 1, rotateY: 0 }}
               exit={{ scale: 0.9, opacity: 0 }}
-              className="w-full max-w-md rounded-3xl bg-gradient-to-b from-[#fffdf7] to-amber-50 border-4 border-amber-300 p-6 text-center space-y-4 shadow-2xl relative"
+              className="w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-3xl bg-gradient-to-b from-[#fffdf7] to-amber-50 border-4 border-amber-300 p-6 text-center space-y-4 shadow-2xl relative"
             >
               <button
                 type="button"
@@ -296,7 +302,7 @@ export const AdventCalendarView: React.FC<AdventCalendarViewProps> = ({
             </motion.div>
           </motion.div>
         )}
-      </AnimatePresence>
+      </AnimatePresence>, document.body)}
     </div>
   );
 };

@@ -128,7 +128,7 @@ export function validateSantaGuess(params: {
   if (!event.isMatched) {
     return { ok: false, reason: 'Guessing unlocks after Secret Santa matching is complete.' };
   }
-  const maxGuesses = Math.max(1, Math.min(10, event.maxGuesses || 3));
+  const maxGuesses = Math.max(1, Math.min(10, event.maxGuesses || 1));
   if (existingGuesses.length >= maxGuesses) {
     return { ok: false, reason: `You have already used all ${maxGuesses} guesses!` };
   }

@@ -153,7 +153,9 @@ function clearMatchingSandboxKeys(prefixes: string[], participantKey?: string) {
       const suffix = k.slice('ss_p2_'.length);
       const matchesPrefix = prefixes.some((p) => suffix.startsWith(p));
       if (!matchesPrefix) continue;
-      if (participantKey && !suffix.includes(participantKey)) continue;
+      if (participantKey && !suffix.includes(participantKey)
+        && !suffix.endsWith(`preview_in_${participantKey.slice(0, 12)}`)
+        && !suffix.endsWith(`preview_out_${participantKey.slice(0, 12)}`)) continue;
       keysToRemove.push(k);
     }
     keysToRemove.forEach((k) => window.sessionStorage.removeItem(k));
@@ -264,7 +266,6 @@ export async function adminResetFeatureTargets(params: {
   const prefixes = uniqueTargets.flatMap(
     (id) => ADMIN_RESET_TARGETS.find((t) => t.id === id)?.sandboxPrefixes || []
   );
-  clearMatchingSandboxKeys(prefixes, participantKey);
 
   let deletedDocs = 0;
 
@@ -391,6 +392,10 @@ export async function adminResetFeatureTargets(params: {
       handleFirestoreError(err, OperationType.DELETE, `adminReset/${uniqueTargets.join(',')}`);
     }
   }
+
+  // Clear caches only after live deletes succeed so a failed reset cannot
+  // appear successful locally.
+  clearMatchingSandboxKeys(prefixes, participantKey);
 
   // Notify mounted Workshop views to immediately re-hydrate fresh state
   if (typeof window !== 'undefined') {

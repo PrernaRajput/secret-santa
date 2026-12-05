@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { ParticipantAddress } from '../types/secretSanta';
 
 export const participantAddressSchema = z.object({
+  deliveryInstructions: z.string().trim().max(500, 'Keep delivery instructions under 500 characters').optional(),
   line1: z.string().trim().min(3, 'Please enter your flat, house, or street address').max(200),
   line2: z.string().trim().max(200),
   landmark: z.string().trim().max(120),
@@ -211,6 +212,7 @@ export function formatFullAddress(addr: ParticipantAddress): string {
     addr.line1,
     addr.line2,
     addr.landmark ? `Landmark: ${addr.landmark}` : '',
+    addr.deliveryInstructions ? `Delivery instructions: ${addr.deliveryInstructions}` : '',
     [addr.city, addr.state].filter(Boolean).join(', '),
     addr.postalCode ? `PIN: ${addr.postalCode}` : '',
     addr.phone ? `Phone: ${addr.phone}` : '',

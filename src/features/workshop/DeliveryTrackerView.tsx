@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import confetti from 'canvas-confetti';
+import { SantaDeliveryNote } from '../../components/themes/SantaDeliveryNote';
 import {
   AlertCircle,
   AlertTriangle,
@@ -422,9 +423,7 @@ export const DeliveryTrackerView: React.FC<DeliveryTrackerViewProps> = ({
         </div>
 
         {progress?.sharedNote && (
-          <p className="mt-2 text-xs text-amber-200/90 italic px-1">
-            Santa&apos;s delivery note: &ldquo;{progress.sharedNote}&rdquo;
-          </p>
+          <SantaDeliveryNote theme={theme} note={progress.sharedNote} />
         )}
 
         {!liveMode && (
@@ -621,9 +620,9 @@ export const DeliveryTrackerView: React.FC<DeliveryTrackerViewProps> = ({
 
       {/* RECIPIENT DELIVERY ACKNOWLEDGMENT (Feature 11 — Strictly Independent!) */}
       {mode === 'recipient' && (
-        <div className="rounded-3xl bg-white/90 border-2 border-amber-200 p-5 space-y-4 shadow-sm">
+        <div className={`rounded-3xl border-2 p-5 space-y-4 shadow-sm ${theme === 'chocolate' ? 'bg-[#fff8ec] border-[#c69563]' : theme === 'funny' ? 'bg-[#fffaf0] border-amber-300' : 'bg-[#F0EFF4] border-indigo-200'}`}>
           <div className="flex items-start gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+            <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${theme === 'chocolate' ? 'bg-[#f5e3c6] text-[#5c2d0c]' : theme === 'funny' ? 'bg-fuchsia-100 text-fuchsia-700' : 'bg-indigo-100 text-indigo-700'}`}>
               <Gift className="w-6 h-6" />
             </div>
             <div className="space-y-1">
@@ -637,13 +636,13 @@ export const DeliveryTrackerView: React.FC<DeliveryTrackerViewProps> = ({
           </div>
 
           {ack?.status === 'received' ? (
-            <div className="rounded-2xl bg-emerald-50 border border-emerald-300 p-4 space-y-3">
-              <div className="flex items-center gap-2 text-emerald-900 font-bold text-sm">
-                <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+            <div className={`rounded-2xl border p-4 space-y-3 ${theme === 'chocolate' ? 'bg-[#f5e3c6] border-[#c69563] text-[#5c2d0c]' : theme === 'funny' ? 'bg-fuchsia-50 border-fuchsia-200 text-fuchsia-900' : 'bg-indigo-50 border-indigo-200 text-indigo-900'}`}>
+              <div className="flex items-center gap-2 font-bold text-sm">
+                <CheckCircle2 className="w-5 h-5 shrink-0" />
                 <span>Gift Receipt Confirmed! Santa&apos;s elves are doing a victory dance! 🎉</span>
               </div>
               {ack.adminCorrectionNote && (
-                <p className="text-xs text-emerald-800">
+                <p className="text-xs">
                   Organizer note: {ack.adminCorrectionNote}
                 </p>
               )}

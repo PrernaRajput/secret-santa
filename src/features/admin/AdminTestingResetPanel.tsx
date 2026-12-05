@@ -24,10 +24,10 @@ import {
   ALL_FEATURE_RESET_IDS,
   DAILY_GAME_RESET_IDS,
 } from '../../services/adminTestingResetService';
-import { DEFAULT_EVENT_ID } from '../../services/firebase';
 import { playChimeSound, playPopSound } from '../../utils/sound';
 
 interface AdminTestingResetPanelProps {
+  eventId: string;
   participants: ParticipantProfile[];
   isLiveEvent: boolean;
   busy: boolean;
@@ -38,6 +38,7 @@ interface AdminTestingResetPanelProps {
 }
 
 export const AdminTestingResetPanel: React.FC<AdminTestingResetPanelProps> = ({
+  eventId,
   participants,
   isLiveEvent,
   busy,
@@ -62,7 +63,7 @@ export const AdminTestingResetPanel: React.FC<AdminTestingResetPanelProps> = ({
     setActiveTargetId('dummy-santa-letter');
     try {
       const res = await adminSendDummySantaLetter({
-        eventId: DEFAULT_EVENT_ID,
+        eventId,
         participantKey: selectedParticipant?.id,
         body: dummySantaMessage,
         isLiveEvent,
@@ -97,7 +98,7 @@ export const AdminTestingResetPanel: React.FC<AdminTestingResetPanelProps> = ({
     try {
       const res = await adminResetFeatureTargets({
         targets,
-        eventId: DEFAULT_EVENT_ID,
+        eventId,
         participantKey: selectedParticipant?.id,
         isLiveEvent,
       });

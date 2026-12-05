@@ -499,7 +499,7 @@ export const GiftDislikesView: React.FC<GiftDislikesViewProps> = ({
       </div>
 
       {/* 3. Sensitive Dietary / Allergy Section with Explicit Opt-In */}
-      <div className="rounded-3xl bg-emerald-50/75 border border-emerald-200 p-4 sm:p-5 space-y-3">
+      <div className="rounded-3xl bg-gradient-to-r from-rose-50 via-amber-50 to-orange-50 border border-rose-200 p-4 sm:p-5 space-y-3">
         <div className="flex items-start justify-between gap-2.5">
           <div className="flex items-start gap-2.5">
             <ShieldCheck className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />

@@ -116,11 +116,16 @@ export const AnonymousMailboxView: React.FC<AnonymousMailboxViewProps> = ({
       });
   }, [assignmentId, event, hasSyncedSnapshot, liveMode, messages.length, role, serverNow, windowCheck.open]);
 
+  const followLatest = useRef(true);
+  useEffect(() => {
+    followLatest.current = true;
+  }, [assignmentId, role]);
+
   useEffect(() => {
     if (messages.length > 0) {
       void markMailboxRead(assignmentId, role, liveMode);
       const thread = threadRef.current;
-      thread?.scrollTo({ top: thread.scrollHeight, behavior: 'smooth' });
+      if (followLatest.current) thread?.scrollTo({ top: thread.scrollHeight, behavior: 'auto' });
     }
   }, [messages.length, assignmentId, role, liveMode]);
 
@@ -247,8 +252,14 @@ export const AnonymousMailboxView: React.FC<AnonymousMailboxViewProps> = ({
       </div>
 
       {/* Role Separation Safeguard Note */}
-      <div className="rounded-2xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-xs text-emerald-900 flex items-center gap-2">
-        <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+      <div className={`rounded-2xl border px-3.5 py-2.5 text-xs flex items-center gap-2 ${
+        theme === 'chocolate'
+          ? 'bg-[#f5e3c6] border-[#c69563] text-[#5c2d0c]'
+          : theme === 'funny'
+            ? 'bg-fuchsia-50 border-fuchsia-200 text-fuchsia-900'
+            : 'bg-indigo-50 border-indigo-200 text-indigo-900'
+      }`}>
+        <ShieldCheck className="w-4 h-4 shrink-0" />
         <span>
           Identity protected: Messages route through an opaque North Pole thread ID. Phone numbers &amp; emails are automatically blocked.
         </span>
@@ -257,7 +268,13 @@ export const AnonymousMailboxView: React.FC<AnonymousMailboxViewProps> = ({
       {/* Letter-Paper Thread View */}
       <div
         ref={threadRef}
-        className="rounded-3xl border border-amber-200 bg-[#fffdf7] p-4 sm:p-5 min-h-[260px] max-h-[380px] overflow-y-auto overscroll-contain space-y-3 shadow-inner"
+        onScroll={(e) => {
+          const thread = e.currentTarget;
+          followLatest.current = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 64;
+        }}
+        tabIndex={0}
+        aria-label="Mailbox messages"
+        className="rounded-3xl border border-amber-200 bg-[#fffdf7] p-4 sm:p-5 h-[min(380px,45dvh)] min-h-0 overflow-y-auto overscroll-y-auto space-y-3 shadow-inner"
         style={{
           backgroundImage:
             'repeating-linear-gradient(transparent, transparent 29px, rgba(217,119,6,0.08) 30px)',

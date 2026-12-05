@@ -41,6 +41,7 @@ import {
   subscribeToIncomingAssignment,
 } from '../../services/workshopService';
 import { WORKSHOP_DATA_RESET_EVENT } from '../../services/adminTestingResetService';
+import { SantaDeliveryNote } from '../../components/themes/SantaDeliveryNote';
 import { DELIVERY_STAGES } from '../../data/workshopContent';
 import { playChimeSound, playPopSound } from '../../utils/sound';
 import { JoinConfettiCanvas } from '../../components/animations/JoinConfettiCanvas';
@@ -1293,9 +1294,7 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = ({
                             />
                           </div>
                           {incomingDelivery?.sharedNote ? (
-                            <p className={`text-[11px] italic truncate ${trackerTheme.noteText}`}>
-                              &ldquo;{incomingDelivery.sharedNote}&rdquo;
-                            </p>
+                            <SantaDeliveryNote theme={theme} note={incomingDelivery.sharedNote} />
                           ) : (
                             <p className={`text-[11px] line-clamp-1 ${trackerTheme.noteText}`}>
                               {stageInfo.recipientMessage}
