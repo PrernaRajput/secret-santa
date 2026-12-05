@@ -27,11 +27,11 @@ import {ThemeBackdrop} from "./components/themes/ThemeBackdrop";
 import {ThemeCarousel} from "./components/themes/ThemeCarousel";
 import {InvitationScreen} from "./features/invitation/InvitationScreen";
 import {ReturningParticipantCard} from "./features/invitation/ReturningParticipantCard";
-import {StartScreen} from "./features/start/StartScreen";
-import {JoinQuestionScreen} from "./features/participation/JoinQuestionScreen";
+const StartScreen = lazy(() => import('./features/start/StartScreen').then(m => ({default: m.StartScreen})));
+const JoinQuestionScreen = lazy(() => import('./features/participation/JoinQuestionScreen').then(m => ({default: m.JoinQuestionScreen})));
 import {isAvatarId} from "./data/avatars";
-import {AvatarScreen} from "./features/avatars/AvatarScreen";
-import {DetailsScreen} from "./features/onboarding/DetailsScreen";
+const AvatarScreen = lazy(() => import('./features/avatars/AvatarScreen').then(m => ({default: m.AvatarScreen})));
+const DetailsScreen = lazy(() => import('./features/onboarding/DetailsScreen').then(m => ({default: m.DetailsScreen})));
 const loadRevealHub = () => import("./features/countdown/CountdownAndRevealHub").then(module => ({default: module.CountdownAndRevealHub}));
 const CountdownAndRevealHub = lazy(loadRevealHub);
 const AdminDashboard = lazy(() => import("./features/admin/AdminDashboard").then(module => ({default: module.AdminDashboard})));
@@ -1077,6 +1077,7 @@ export default function App() {
               step === "hub" ? "justify-start" : "justify-center"
             }`}
           >
+            <Suspense fallback={<div role="status" className="mx-auto w-full max-w-3xl rounded-3xl bg-white/90 p-8 text-center text-indigo-950">Loading Santa’s next step…</div>}>
             <AnimatePresence mode='wait'>
               {step === "returning" && participant && (
                 <ReturningParticipantCard
@@ -1158,6 +1159,7 @@ export default function App() {
                 </Suspense>
               )}
             </AnimatePresence>
+            </Suspense>
           </main>
 
           {/* Persistent Semicircular 3-Theme Carousel & Required Footer */}

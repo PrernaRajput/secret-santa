@@ -1,6 +1,14 @@
-import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
-import confetti from 'canvas-confetti';
+import React, {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import {AnimatePresence, motion} from "motion/react";
+import confetti from "canvas-confetti";
 import {
   ArrowLeft,
   CalendarDays,
@@ -15,7 +23,7 @@ import {
   Sparkles,
   Truck,
   Wand2,
-} from 'lucide-react';
+} from "lucide-react";
 import {
   AdventUnlockRecord,
   DailyWheelSpinRecord,
@@ -32,16 +40,17 @@ import {
   SecretSantaEvent,
   ThemeId,
   WorkshopFeatureId,
-} from '../../types/secretSanta';
-import { THEME_CONFIGS } from '../../components/themes/ThemeConfig';
-import workshopHeroImg from '../../assets/images/santas_workshop_hero_1795780814432.webp';
+} from "../../types/secretSanta";
+import {THEME_CONFIGS} from "../../components/themes/ThemeConfig";
+import workshopHeroImg from "../../assets/images/santas_workshop_hero_1795780814432.webp";
+import christmasEnvelopeImg from "../../assets/images/christmas_envelope.svg";
 import {
   formatBudgetGuide,
   getDailyElfChallenge,
   getDeliveryStageInfo,
   getEventLocalDateKey,
-} from '../../utils/workshopLogic';
-import { sha256Hex } from '../../utils/crypto';
+} from "../../utils/workshopLogic";
+import {sha256Hex} from "../../utils/crypto";
 import {
   fetchAdventUnlocks,
   fetchEventRoster,
@@ -51,27 +60,66 @@ import {
   fetchTodayElfDiscovery,
   recordElfDiscovery,
   ServerWorkshopClock,
-} from '../../services/workshopService';
-import { playChimeSound, playMagicSparkleSound, playPopSound } from '../../utils/sound';
-import { WORKSHOP_DATA_RESET_EVENT } from '../../services/adminTestingResetService';
-const AnonymousMailboxView = lazy(() => import('./AnonymousMailboxView').then(module => ({ default: module.AnonymousMailboxView })));
-const GuessYourSantaView = lazy(() => import('./GuessYourSantaView').then(module => ({ default: module.GuessYourSantaView })));
-const DeliveryTrackerView = lazy(() => import('./DeliveryTrackerView').then(module => ({ default: module.DeliveryTrackerView })));
-const ThankYouCardView = lazy(() => import('./ThankYouCardView').then(module => ({ default: module.ThankYouCardView })));
-const AdventCalendarView = lazy(() => import('./AdventCalendarView').then(module => ({ default: module.AdventCalendarView })));
-const SantasWheelView = lazy(() => import('./SantasWheelView').then(module => ({ default: module.SantasWheelView })));
-const NaughtyOrNiceView = lazy(() => import('./NaughtyOrNiceView').then(module => ({ default: module.NaughtyOrNiceView })));
+} from "../../services/workshopService";
+import {
+  playChimeSound,
+  playMagicSparkleSound,
+  playPopSound,
+} from "../../utils/sound";
+import {WORKSHOP_DATA_RESET_EVENT} from "../../services/adminTestingResetService";
+const AnonymousMailboxView = lazy(() =>
+  import("./AnonymousMailboxView").then((module) => ({
+    default: module.AnonymousMailboxView,
+  })),
+);
+const GuessYourSantaView = lazy(() =>
+  import("./GuessYourSantaView").then((module) => ({
+    default: module.GuessYourSantaView,
+  })),
+);
+const DeliveryTrackerView = lazy(() =>
+  import("./DeliveryTrackerView").then((module) => ({
+    default: module.DeliveryTrackerView,
+  })),
+);
+const ThankYouCardView = lazy(() =>
+  import("./ThankYouCardView").then((module) => ({
+    default: module.ThankYouCardView,
+  })),
+);
+const AdventCalendarView = lazy(() =>
+  import("./AdventCalendarView").then((module) => ({
+    default: module.AdventCalendarView,
+  })),
+);
+const SantasWheelView = lazy(() =>
+  import("./SantasWheelView").then((module) => ({
+    default: module.SantasWheelView,
+  })),
+);
+const NaughtyOrNiceView = lazy(() =>
+  import("./NaughtyOrNiceView").then((module) => ({
+    default: module.NaughtyOrNiceView,
+  })),
+);
 import {
   ElfRewardModal,
   HiddenElfHuntView,
   PeekingElfWidget,
-} from './HiddenElfCompanion';
-import { GingerbreadCookiePreview, GingerbreadStudioView } from './GingerbreadStudioView';
-const GiftDislikesView = lazy(() => import('./GiftDislikesView').then(module => ({ default: module.GiftDislikesView })));
+} from "./HiddenElfCompanion";
+import {
+  GingerbreadCookiePreview,
+  GingerbreadStudioView,
+} from "./GingerbreadStudioView";
+const GiftDislikesView = lazy(() =>
+  import("./GiftDislikesView").then((module) => ({
+    default: module.GiftDislikesView,
+  })),
+);
 import {
   CollectibleOrnamentOption,
   InteractiveSnowGlobe,
-} from './InteractiveSnowGlobe';
+} from "./InteractiveSnowGlobe";
 
 interface SantasWorkshopHubProps {
   theme: ThemeId;
@@ -94,22 +142,31 @@ interface SantasWorkshopHubProps {
 }
 
 const DEMO_PREVIEW_ROSTER: PublicRosterEntry[] = [
-  { publicId: 'demo-meera', name: 'Meera Sharma', avatarId: 'holly-princess' },
-  { publicId: 'demo-aarav', name: 'Aarav Verma', avatarId: 'holiday-nerd-boy' },
-  { publicId: 'demo-ananya', name: 'Ananya Kapoor', avatarId: 'earmuffs-bookworm' },
-  { publicId: 'demo-kabir', name: 'Kabir Malhotra', avatarId: 'green-beanie-boy' },
-  { publicId: 'demo-riya', name: 'Riya Nair', avatarId: 'reindeer-hoodie-girl' },
+  {publicId: "demo-meera", name: "Meera Sharma", avatarId: "holly-princess"},
+  {publicId: "demo-aarav", name: "Aarav Verma", avatarId: "holiday-nerd-boy"},
+  {
+    publicId: "demo-ananya",
+    name: "Ananya Kapoor",
+    avatarId: "earmuffs-bookworm",
+  },
+  {
+    publicId: "demo-kabir",
+    name: "Kabir Malhotra",
+    avatarId: "green-beanie-boy",
+  },
+  {publicId: "demo-riya", name: "Riya Nair", avatarId: "reindeer-hoodie-girl"},
 ];
 
-type WorkshopLane = 'mission' | 'incoming' | 'toys';
+type WorkshopLane = "mission" | "incoming" | "toys";
 
 interface WorkshopTile {
   id: WorkshopFeatureId;
   lane: WorkshopLane;
   title: string;
   subtitle: string;
-  emoji: string;
-  icon: React.ComponentType<{ className?: string }>;
+  emoji?: string;
+  image?: string;
+  icon: React.ComponentType<{className?: string}>;
   enabled: boolean;
   lockedReason?: string;
   elfSpotId?: ElfHidingSpotId;
@@ -137,17 +194,19 @@ export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = ({
   const cfg = THEME_CONFIGS[theme];
   const liveMatchedMode = isLiveFirestoreEvent && event.isMatched;
 
-  const [activeFeature, setActiveFeature] = useState<WorkshopFeatureId | 'overview'>('overview');
-  const [activeLane, setActiveLane] = useState<WorkshopLane>('incoming');
+  const [activeFeature, setActiveFeature] = useState<
+    WorkshopFeatureId | "overview"
+  >("overview");
+  const [activeLane, setActiveLane] = useState<WorkshopLane>("incoming");
 
   // Authoritative server clock & daily elf challenge
   const [clock, setClock] = useState<ServerWorkshopClock>(() => {
     const now = new Date();
-    const dateKey = getEventLocalDateKey(now, event.timezone || 'Asia/Kolkata');
+    const dateKey = getEventLocalDateKey(now, event.timezone || "Asia/Kolkata");
     return {
       serverNow: now,
       dateKey,
-      timezone: event.timezone || 'Asia/Kolkata',
+      timezone: event.timezone || "Asia/Kolkata",
       elfChallenge: getDailyElfChallenge(dateKey, event.id),
       fromServer: false,
     };
@@ -155,13 +214,17 @@ export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = ({
 
   // Roster & collectibles
   const [roster, setRoster] = useState<PublicRosterEntry[]>([]);
-  const [selfPublicId, setSelfPublicId] = useState<string>('');
+  const [selfPublicId, setSelfPublicId] = useState<string>("");
   const [adventUnlocks, setAdventUnlocks] = useState<AdventUnlockRecord[]>([]);
   const [wheelSpins, setWheelSpins] = useState<DailyWheelSpinRecord[]>([]);
-  const [elfDiscovery, setElfDiscovery] = useState<ElfDiscoveryRecord | null>(null);
+  const [elfDiscovery, setElfDiscovery] = useState<ElfDiscoveryRecord | null>(
+    null,
+  );
   const [elfHydrated, setElfHydrated] = useState(false);
   const [showElfModal, setShowElfModal] = useState(false);
-  const [savedCookie, setSavedCookie] = useState<GingerbreadDesign | null>(null);
+  const [savedCookie, setSavedCookie] = useState<GingerbreadDesign | null>(
+    null,
+  );
   const [resetRefreshTick, setResetRefreshTick] = useState(0);
   const catchingElfRef = useRef(false);
 
@@ -171,7 +234,8 @@ export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = ({
       setResetRefreshTick((n) => n + 1);
     };
     window.addEventListener(WORKSHOP_DATA_RESET_EVENT, onDataReset);
-    return () => window.removeEventListener(WORKSHOP_DATA_RESET_EVENT, onDataReset);
+    return () =>
+      window.removeEventListener(WORKSHOP_DATA_RESET_EVENT, onDataReset);
   }, []);
 
   // Honor external quick-jump requests (e.g. from Reveal Card -> Mailbox / Delivery)
@@ -185,7 +249,7 @@ export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = ({
   // Load authoritative server time, elf challenge, roster, and collectibles
   useEffect(() => {
     let active = true;
-    const tz = event.timezone || 'Asia/Kolkata';
+    const tz = event.timezone || "Asia/Kolkata";
 
     async function hydrateWorkshop() {
       setElfHydrated(false);
@@ -198,13 +262,27 @@ export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = ({
         setClock(serverClock);
         setSelfPublicId(pubId);
 
-        const [liveRoster, unlocks, spins, todayElf, cookie] = await Promise.all([
-          liveMatchedMode ? fetchEventRoster(event.id) : Promise.resolve([]),
-          fetchAdventUnlocks(participant.id, isLiveFirestoreEvent),
-          fetchRecentWheelSpins(participant.id, serverClock.serverNow, tz, isLiveFirestoreEvent),
-          fetchTodayElfDiscovery(participant.id, serverClock.dateKey, isLiveFirestoreEvent),
-          fetchGingerbreadDesign(participant.id, event.id, isLiveFirestoreEvent),
-        ]);
+        const [liveRoster, unlocks, spins, todayElf, cookie] =
+          await Promise.all([
+            liveMatchedMode ? fetchEventRoster(event.id) : Promise.resolve([]),
+            fetchAdventUnlocks(participant.id, isLiveFirestoreEvent),
+            fetchRecentWheelSpins(
+              participant.id,
+              serverClock.serverNow,
+              tz,
+              isLiveFirestoreEvent,
+            ),
+            fetchTodayElfDiscovery(
+              participant.id,
+              serverClock.dateKey,
+              isLiveFirestoreEvent,
+            ),
+            fetchGingerbreadDesign(
+              participant.id,
+              event.id,
+              isLiveFirestoreEvent,
+            ),
+          ]);
         if (!active) return;
         setRoster(liveRoster);
         setAdventUnlocks(unlocks);
@@ -222,22 +300,33 @@ export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = ({
     return () => {
       active = false;
     };
-  }, [event.id, event.timezone, isLiveFirestoreEvent, liveMatchedMode, participant.id, resetRefreshTick]);
+  }, [
+    event.id,
+    event.timezone,
+    isLiveFirestoreEvent,
+    liveMatchedMode,
+    participant.id,
+    resetRefreshTick,
+  ]);
 
   // Separate opaque assignment IDs (NEVER mix sender & recipient threads, and NEVER fall back to preview IDs in live mode!)
   const outgoingAssignmentId = useMemo(() => {
     if (liveMatchedMode) {
-      return gifteeMatch?.outgoingAssignmentId || '';
+      return gifteeMatch?.outgoingAssignmentId || "";
     }
     return `preview_out_${participant.id.slice(0, 12)}`;
   }, [gifteeMatch?.outgoingAssignmentId, liveMatchedMode, participant.id]);
 
   const incomingAssignmentId = useMemo(() => {
     if (liveMatchedMode) {
-      return incomingAssignment?.incomingAssignmentId || '';
+      return incomingAssignment?.incomingAssignmentId || "";
     }
     return `preview_in_${participant.id.slice(0, 12)}`;
-  }, [incomingAssignment?.incomingAssignmentId, liveMatchedMode, participant.id]);
+  }, [
+    incomingAssignment?.incomingAssignmentId,
+    liveMatchedMode,
+    participant.id,
+  ]);
 
   const effectiveRoster = useMemo(() => {
     if (liveMatchedMode && roster.length > 0) return roster;
@@ -252,7 +341,7 @@ export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = ({
         items.push({
           collectibleId: u.collectibleId,
           label: u.collectibleName || `Advent Day ${u.day}`,
-          emoji: u.collectibleEmoji || '🎄',
+          emoji: u.collectibleEmoji || "🎄",
           source: `Advent Day ${u.day}`,
         });
       }
@@ -262,7 +351,7 @@ export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = ({
         items.push({
           collectibleId: s.collectibleId,
           label: s.collectibleName || s.prizeLabel,
-          emoji: s.prizeEmoji || '🎡',
+          emoji: s.prizeEmoji || "🎡",
           source: "Santa's Wheel",
         });
       }
@@ -271,15 +360,15 @@ export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = ({
       items.push({
         collectibleId: elfDiscovery.collectibleId,
         label: elfDiscovery.rewardTitle,
-        emoji: elfDiscovery.rewardEmoji || '🧝',
-        source: 'Hidden Elf',
+        emoji: elfDiscovery.rewardEmoji || "🧝",
+        source: "Hidden Elf",
       });
     }
     return items;
   }, [adventUnlocks, elfDiscovery, wheelSpins]);
 
   const handleCatchElf = useCallback(
-    async (options?: { openModal?: boolean }) => {
+    async (options?: {openModal?: boolean}) => {
       if (elfDiscovery || catchingElfRef.current) return;
       catchingElfRef.current = true;
       try {
@@ -301,7 +390,7 @@ export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = ({
           confetti({
             particleCount: 75,
             spread: 75,
-            origin: { y: 0.55 },
+            origin: {y: 0.55},
             colors: cfg.confettiColors,
           });
           setShowElfModal(true);
@@ -322,178 +411,193 @@ export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = ({
       event.id,
       isLiveFirestoreEvent,
       participant.id,
-    ]
+    ],
   );
 
   const handleJumpToWorkshopSpot = useCallback(() => {
     const spotId = clock.elfChallenge.spotId;
-    if (spotId === 'mailbox' || spotId === 'giftbox') {
-      setActiveLane('incoming');
-    } else if (spotId === 'calendar' || spotId === 'tree') {
-      setActiveLane('toys');
+    if (spotId === "mailbox" || spotId === "giftbox") {
+      setActiveLane("incoming");
+    } else if (spotId === "calendar" || spotId === "tree") {
+      setActiveLane("toys");
     }
-    setActiveFeature('overview');
+    setActiveFeature("overview");
   }, [clock.elfChallenge.spotId]);
 
   const budgetText = formatBudgetGuide(event.budget);
 
   // Build role-separated Workshop tiles
-  const senderUnlocked = !liveMatchedMode || (gifteeRevealReady && Boolean(gifteeMatch));
+  const senderUnlocked =
+    !liveMatchedMode || (gifteeRevealReady && Boolean(gifteeMatch));
   const incomingUnlocked = !liveMatchedMode || Boolean(incomingAssignment);
 
   const tiles: WorkshopTile[] = useMemo(
     () => [
       // Lane 1: My Secret Mission (Sender / Buying for Giftee)
       {
-        id: 'mailbox-outgoing',
-        lane: 'mission',
-        title: 'Message Your Giftee',
+        id: "mailbox-outgoing",
+        lane: "mission",
+        title: "Message Your Giftee",
         subtitle: gifteeMatch
           ? `Ask ${gifteeMatch.recipientName} anonymous clues`
-          : 'Send anonymous hints & questions as Santa',
-        emoji: '📮',
+          : "Send anonymous hints & questions as Santa",
+        emoji: "📮",
         icon: Mail,
         enabled: event.mailboxEnabled,
-        lockedReason: !senderUnlocked ? 'Unlocks after Giftee Reveal' : undefined,
-        elfSpotId: 'mailbox',
+        lockedReason: !senderUnlocked
+          ? "Unlocks after Giftee Reveal"
+          : undefined,
+        elfSpotId: "mailbox",
       },
       {
-        id: 'delivery-outgoing',
-        lane: 'mission',
+        id: "delivery-outgoing",
+        lane: "mission",
         title: "Santa's Sleigh Tracker",
         subtitle: outgoingDelivery
           ? `Status: ${getDeliveryStageInfo(outgoingDelivery.stage).emoji} ${getDeliveryStageInfo(outgoingDelivery.stage).label}`
-          : 'Update gift status & private courier vault',
-        emoji: '🛷',
+          : "Update gift status & private courier vault",
+        emoji: "🛷",
         icon: Truck,
         enabled: event.deliveryTrackingEnabled,
-        lockedReason: !senderUnlocked ? 'Unlocks after Giftee Reveal' : undefined,
-        elfSpotId: 'giftbox',
+        lockedReason: !senderUnlocked
+          ? "Unlocks after Giftee Reveal"
+          : undefined,
+        elfSpotId: "giftbox",
       },
       {
-        id: 'thank-you-received',
-        lane: 'mission',
-        title: 'Thank-You From Giftee',
-        subtitle: 'View the animated thank-you card sent to you',
-        emoji: '💌',
+        id: "thank-you-received",
+        lane: "mission",
+        title: "Thank-You From Giftee",
+        subtitle: "View the animated thank-you card sent to you",
+        emoji: "💌",
         icon: Heart,
         enabled: event.thankYouEnabled,
-        lockedReason: !senderUnlocked ? 'Unlocks after Giftee Reveal' : undefined,
+        lockedReason: !senderUnlocked
+          ? "Unlocks after Giftee Reveal"
+          : undefined,
       },
 
       // Lane 2: Incoming Magic (Recipient / From Your Secret Santa)
       {
-        id: 'snow-globe',
-        lane: 'incoming',
-        title: 'Magical Snow Globe',
+        id: "snow-globe",
+        lane: "incoming",
+        title: "Magical Snow Globe",
         subtitle: `Shake, decorate (${unlockedCollectibles.length} ornaments) & countdown`,
-        emoji: '🔮',
+        emoji: "🔮",
         icon: Sparkles,
         enabled: event.snowGlobeRevealEnabled,
       },
       {
-        id: 'mailbox-incoming',
-        lane: 'incoming',
-        title: 'Letters From Your Santa',
-        subtitle: 'Reply to anonymous notes from your mystery Santa',
-        emoji: '✉️',
-        icon: Mail,
-        enabled: event.mailboxEnabled,
-        lockedReason: !incomingUnlocked ? 'Available once matching completes' : undefined,
-        elfSpotId: 'mailbox',
-      },
-      {
-        id: 'delivery-incoming',
-        lane: 'incoming',
-        title: 'Track & Confirm My Gift',
+        id: "delivery-incoming",
+        lane: "incoming",
+        title: "Track & Confirm My Gift",
         subtitle:
-          incomingAck?.status === 'received'
-            ? 'Gift receipt confirmed! Send a thank-you card'
+          incomingAck?.status === "received"
+            ? "Gift receipt confirmed! Send a thank-you card"
             : incomingDelivery
               ? `Status: ${getDeliveryStageInfo(incomingDelivery.stage).emoji} ${getDeliveryStageInfo(incomingDelivery.stage).label}`
-              : 'Watch Santa’s sleigh & confirm receipt independently',
-        emoji: '🎁',
+              : "Watch Santa’s sleigh & confirm receipt independently",
+        emoji: "🎁",
         icon: Truck,
         enabled: event.deliveryTrackingEnabled,
-        lockedReason: !incomingUnlocked ? 'Available once matching completes' : undefined,
-        elfSpotId: 'giftbox',
+        lockedReason: !incomingUnlocked
+          ? "Available once matching completes"
+          : undefined,
+        elfSpotId: "giftbox",
       },
       {
-        id: 'thank-you',
-        lane: 'incoming',
-        title: 'Send Animated Thank-You',
-        subtitle: 'Unlocks after you confirm your gift arrived',
-        emoji: '✨',
+        id: "thank-you",
+        lane: "incoming",
+        title: "Send Animated Thank-You",
+        subtitle: "Unlocks after you confirm your gift arrived",
+        emoji: "✨",
         icon: Heart,
         enabled: event.thankYouEnabled,
-        lockedReason: !incomingUnlocked ? 'Available once matching completes' : undefined,
+        lockedReason: !incomingUnlocked
+          ? "Available once matching completes"
+          : undefined,
       },
       {
-        id: 'guess-santa',
-        lane: 'incoming',
-        title: 'Guess Your Santa',
+        id: "guess-santa",
+        lane: "incoming",
+        title: "Guess Your Santa",
         subtitle: `Detective Rudolph board · up to ${event.maxGuesses} guesses`,
-        emoji: '🕵️',
+        emoji: "🕵️",
         icon: HelpCircle,
         enabled: event.guessingEnabled,
       },
       {
-        id: 'dislikes',
-        lane: 'incoming',
-        title: 'Things Santa Should Avoid',
-        subtitle: 'Dislikes, already-owned & opt-in allergy notes',
-        emoji: '🚫',
+        id: "dislikes",
+        lane: "incoming",
+        title: "Things Santa Should Avoid",
+        subtitle: "Dislikes, already-owned & opt-in allergy notes",
+        emoji: "🚫",
         icon: ShieldAlert,
         enabled: true,
+      },
+      {
+        id: "mailbox-incoming",
+        lane: "incoming",
+        title: "Letters From Your Santa",
+        subtitle: "Reply to anonymous notes from your mystery Santa",
+        image: christmasEnvelopeImg,
+        icon: Mail,
+        enabled: event.mailboxEnabled,
+        lockedReason: !incomingUnlocked
+          ? "Available once matching completes"
+          : undefined,
+        elfSpotId: "mailbox",
       },
 
       // Lane 3: Daily Workshop Toys & Games
       {
-        id: 'advent',
-        lane: 'toys',
-        title: 'Daily Advent Surprises',
+        id: "advent",
+        lane: "toys",
+        title: "Daily Advent Surprises",
         subtitle: `${adventUnlocks.length}/25 cottage doors opened`,
-        emoji: '🎄',
+        emoji: "🎄",
         icon: CalendarDays,
         enabled: event.adventEnabled,
-        elfSpotId: 'calendar',
+        elfSpotId: "calendar",
       },
       {
-        id: 'wheel',
-        lane: 'toys',
+        id: "wheel",
+        lane: "toys",
         title: "Spin Santa's Wheel",
-        subtitle: 'Daily free spin for festive titles & ornaments',
-        emoji: '🎡',
+        subtitle: "Daily free spin for festive titles & ornaments",
+        emoji: "🎡",
         icon: Disc3,
         enabled: event.wheelEnabled,
-        elfSpotId: 'tree',
+        elfSpotId: "tree",
       },
       {
-        id: 'naughty-nice',
-        lane: 'toys',
-        title: 'Naughty or Nice Meter',
-        subtitle: '5-question festive scan & shareable verdict',
-        emoji: '🎅',
+        id: "naughty-nice",
+        lane: "toys",
+        title: "Naughty or Nice Meter",
+        subtitle: "5-question festive scan & shareable verdict",
+        emoji: "🎅",
         icon: Wand2,
         enabled: event.quizEnabled,
       },
       {
-        id: 'hidden-elf',
-        lane: 'toys',
-        title: 'Find the Hidden Elf',
-        subtitle: elfDiscovery ? 'Found today’s elf! View reward' : 'Daily workshop treasure hunt',
-        emoji: '🧝',
+        id: "hidden-elf",
+        lane: "toys",
+        title: "Find the Hidden Elf",
+        subtitle: elfDiscovery
+          ? "Found today’s elf! View reward"
+          : "Daily workshop treasure hunt",
+        emoji: "🧝",
         icon: Compass,
         enabled: event.elfChallengeEnabled,
       },
       {
-        id: 'gingerbread',
-        lane: 'toys',
-        title: 'Gingerbread Studio',
+        id: "gingerbread",
+        lane: "toys",
+        title: "Gingerbread Studio",
         subtitle: savedCookie
           ? `${savedCookie.decorations.length} toppings baked`
-          : 'Decorate & bake your profile cookie',
-        emoji: '🍪',
+          : "Decorate & bake your profile cookie",
+        emoji: "🍪",
         icon: Cookie,
         enabled: true,
       },
@@ -519,7 +623,7 @@ export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = ({
       savedCookie,
       senderUnlocked,
       unlockedCollectibles.length,
-    ]
+    ],
   );
 
   const laneTiles = tiles.filter((t) => t.lane === activeLane && t.enabled);
@@ -532,75 +636,79 @@ export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = ({
 
   const renderActiveFeature = () => {
     switch (activeFeature) {
-      case 'mailbox-outgoing':
+      case "mailbox-outgoing":
         return (
           <AnonymousMailboxView
             theme={theme}
             event={event}
-            role="santa"
+            role='santa'
             assignmentId={outgoingAssignmentId}
-            recipientDisplayName={gifteeMatch?.recipientName || 'Meera (Preview Giftee)'}
+            recipientDisplayName={
+              gifteeMatch?.recipientName || "Meera (Preview Giftee)"
+            }
             serverNow={clock.serverNow}
             liveMode={liveMatchedMode}
           />
         );
-      case 'mailbox-incoming':
+      case "mailbox-incoming":
         return (
           <AnonymousMailboxView
             theme={theme}
             event={event}
-            role="recipient"
+            role='recipient'
             assignmentId={incomingAssignmentId}
             serverNow={clock.serverNow}
             liveMode={liveMatchedMode}
           />
         );
-      case 'delivery-outgoing':
+      case "delivery-outgoing":
         return (
           <DeliveryTrackerView
             theme={theme}
             event={event}
-            mode="sender"
+            mode='sender'
             assignmentId={outgoingAssignmentId}
             participantKey={participant.id}
-            recipientDisplayName={gifteeMatch?.recipientName || 'Meera (Preview Giftee)'}
+            recipientDisplayName={
+              gifteeMatch?.recipientName || "Meera (Preview Giftee)"
+            }
             liveMode={liveMatchedMode}
           />
         );
-      case 'delivery-incoming':
+      case "delivery-incoming":
         return (
           <DeliveryTrackerView
             theme={theme}
             event={event}
-            mode="recipient"
+            mode='recipient'
             assignmentId={incomingAssignmentId}
             participantKey={participant.id}
             liveMode={liveMatchedMode}
-            onOpenThankYouCard={() => setActiveFeature('thank-you')}
+            onOpenThankYouCard={() => setActiveFeature("thank-you")}
           />
         );
-      case 'thank-you':
+      case "thank-you":
         return (
           <ThankYouCardView
             theme={theme}
             event={event}
-            mode="recipient-send"
+            mode='recipient-send'
             assignmentId={incomingAssignmentId}
             liveMode={liveMatchedMode}
-            onGoToAcknowledge={() => setActiveFeature('delivery-incoming')}
+            onGoToAcknowledge={() => setActiveFeature("delivery-incoming")}
           />
         );
-      case 'thank-you-received':
+      case "thank-you-received":
         return (
           <ThankYouCardView
             theme={theme}
             event={event}
-            mode="santa-receive"
+            mode='santa-receive'
             assignmentId={outgoingAssignmentId}
             liveMode={liveMatchedMode}
           />
         );
-      case 'guess-santa':
+      case "guess-santa":
         return (
           <GuessYourSantaView
             theme={theme}
@@ -615,18 +723,22 @@ export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = ({
             onOpenGoldenEnvelope={onOpenGoldenSecretEnvelope}
           />
         );
-      case 'dislikes':
+      case "dislikes":
         return (
           <GiftDislikesView
             theme={theme}
             event={event}
             participantKey={participant.id}
-            incomingAssignmentId={liveMatchedMode ? incomingAssignment?.incomingAssignmentId || null : null}
+            incomingAssignmentId={
+              liveMatchedMode
+                ? incomingAssignment?.incomingAssignmentId || null
+                : null
+            }
             serverNow={clock.serverNow}
             liveMode={isLiveFirestoreEvent}
           />
         );
-      case 'advent':
+      case "advent":
         return (
           <AdventCalendarView
             theme={theme}
@@ -637,7 +749,7 @@ export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = ({
             onUnlockChanged={setAdventUnlocks}
           />
         );
-      case 'wheel':
+      case "wheel":
         return (
           <SantasWheelView
             theme={theme}
@@ -649,7 +761,7 @@ export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = ({
             onSpinComplete={setWheelSpins}
           />
         );
-      case 'naughty-nice':
+      case "naughty-nice":
         return (
           <NaughtyOrNiceView
             theme={theme}
@@ -658,21 +770,23 @@ export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = ({
             liveMode={isLiveFirestoreEvent}
           />
         );
-      case 'hidden-elf':
+      case "hidden-elf":
         return (
           <HiddenElfHuntView
             theme={theme}
             challenge={clock.elfChallenge}
             discovery={elfDiscovery}
             loading={!elfHydrated}
-            onCatchElf={() => handleCatchElf({ openModal: false })}
+            onCatchElf={() => handleCatchElf({openModal: false})}
             onGoToWorkshopSpot={handleJumpToWorkshopSpot}
             onOpenSnowGlobe={
-              event.snowGlobeRevealEnabled ? () => setActiveFeature('snow-globe') : undefined
+              event.snowGlobeRevealEnabled
+                ? () => setActiveFeature("snow-globe")
+                : undefined
             }
           />
         );
-      case 'gingerbread':
+      case "gingerbread":
         return (
           <GingerbreadStudioView
             theme={theme}
@@ -682,7 +796,7 @@ export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = ({
             onSaved={setSavedCookie}
           />
         );
-      case 'snow-globe':
+      case "snow-globe":
         return (
           <InteractiveSnowGlobe
             theme={theme}
@@ -706,115 +820,121 @@ export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = ({
       className={`relative w-full h-full min-h-0 rounded-[28px] overflow-y-auto overscroll-contain ${cfg.cardClass}`}
     >
       {/* Illustrated Workshop Banner */}
-      <div className="sticky top-0 z-20 h-44 sm:h-52 w-full overflow-hidden bg-slate-950">
+      <div className='sticky top-0 z-20 h-44 sm:h-52 w-full overflow-hidden bg-slate-950'>
         <img
           src={workshopHeroImg}
           alt="Santa's Workshop featuring the magical mailbox, delivery sleigh, Advent calendar, and snow globe"
-          referrerPolicy="no-referrer"
-          className="w-full h-full object-cover object-center"
+          referrerPolicy='no-referrer'
+          className='w-full h-full object-cover object-center'
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/45 to-slate-950/20" />
+        <div className='absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/45 to-slate-950/20' />
 
         {/* Peeking Elf on snowsign banner spot */}
         {event.elfChallengeEnabled && elfHydrated && (
           <PeekingElfWidget
-            spotId="snowsign"
+            spotId='snowsign'
             activeSpotId={clock.elfChallenge.spotId}
             alreadyFound={Boolean(elfDiscovery)}
-            position="banner"
-            onFoundElf={() => void handleCatchElf({ openModal: true })}
+            position='banner'
+            onFoundElf={() => void handleCatchElf({openModal: true})}
           />
         )}
 
-        <div className="absolute inset-x-0 bottom-0 p-4 sm:p-6 flex flex-wrap items-end justify-between gap-3 text-white">
-          <div className="space-y-1">
-            <p className="text-[11px] font-bold uppercase tracking-widest text-amber-300">
-              Santa&apos;s Workshop · {liveMatchedMode ? 'Live Exchange' : 'Interactive Mode'}
+        <div className='absolute inset-x-0 bottom-0 p-4 sm:p-6 flex flex-wrap items-end justify-between gap-3 text-white'>
+          <div className='space-y-1'>
+            <p className='text-[11px] font-bold uppercase tracking-widest text-amber-300'>
+              Santa&apos;s Workshop ·{" "}
+              {liveMatchedMode ? "Live Exchange" : "Interactive Mode"}
             </p>
-            <h2 className="font-display text-2xl sm:text-3xl font-bold leading-tight drop-shadow">
+            <h2 className='font-display text-2xl sm:text-3xl font-bold leading-tight drop-shadow'>
               Mailbox, Sleigh, Advent &amp; Games
             </h2>
-            <p className="text-xs text-white/85">
-              Budget Guide: <span className="font-bold text-amber-200">{budgetText}</span>
-              {event.budget.announcement ? ` · ${event.budget.announcement}` : ''}
+            <p className='text-xs text-white/85'>
+              Budget Guide:{" "}
+              <span className='font-bold text-amber-200'>{budgetText}</span>
+              {event.budget.announcement
+                ? ` · ${event.budget.announcement}`
+                : ""}
             </p>
           </div>
 
           {savedCookie?.isPublicProfileDecor && (
             <button
-              type="button"
+              type='button'
               onClick={() => {
                 playPopSound();
-                setActiveFeature('gingerbread');
+                setActiveFeature("gingerbread");
               }}
-              title="Edit your baked gingerbread cookie"
-              className="flex items-center gap-2 rounded-2xl bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/25 px-2.5 py-1.5 cursor-pointer transition-colors"
+              title='Edit your baked gingerbread cookie'
+              className='flex items-center gap-2 rounded-2xl bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/25 px-2.5 py-1.5 cursor-pointer transition-colors'
             >
               <GingerbreadCookiePreview design={savedCookie} size={42} />
-              <span className="text-[11px] font-bold text-amber-100 pr-1">My Cookie</span>
+              <span className='text-[11px] font-bold text-amber-100 pr-1'>
+                My Cookie
+              </span>
             </button>
           )}
         </div>
       </div>
 
-      {/* Main Workshop Content Area */}
-      <div className="p-5 sm:p-7 space-y-5">
-        <AnimatePresence mode="wait">
-          {activeFeature === 'overview' ? (
+      {/* Keep activity layers (including draggable ornaments) below the sticky banner. */}
+      <div className='relative z-0 isolate p-5 sm:p-7 space-y-5'>
+        <AnimatePresence mode='wait'>
+          {activeFeature === "overview" ? (
             <motion.div
-              key="workshop-overview"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              className="space-y-5"
+              key='workshop-overview'
+              initial={{opacity: 0, y: 10}}
+              animate={{opacity: 1, y: 0}}
+              exit={{opacity: 0, y: -8}}
+              className='space-y-5'
             >
               {/* Role-Separated Lane Switcher */}
               <div
-                role="tablist"
-                aria-label="Workshop sections"
-                className="grid grid-cols-3 gap-2 rounded-2xl bg-black/5 p-1.5"
+                role='tablist'
+                aria-label='Workshop sections'
+                className='grid grid-cols-3 gap-2 rounded-2xl bg-black/5 p-1.5'
               >
                 {[
                   {
-                    id: 'incoming' as const,
-                    label: 'Incoming Magic',
-                    shortDesc: 'For You',
-                    emoji: '🔮',
+                    id: "incoming" as const,
+                    label: "Incoming Magic",
+                    shortDesc: "For You",
+                    emoji: "🔮",
                   },
                   {
-                    id: 'mission' as const,
-                    label: 'Secret Mission',
-                    shortDesc: 'As Santa',
-                    emoji: '🎅',
+                    id: "mission" as const,
+                    label: "Secret Mission",
+                    shortDesc: "As Santa",
+                    emoji: "🎅",
                   },
                   {
-                    id: 'toys' as const,
-                    label: 'Daily Games',
-                    shortDesc: 'Fun & Prizes',
-                    emoji: '🎄',
+                    id: "toys" as const,
+                    label: "Daily Games",
+                    shortDesc: "Fun & Prizes",
+                    emoji: "🎄",
                   },
                 ].map((lane) => {
                   const selected = activeLane === lane.id;
                   return (
                     <button
                       key={lane.id}
-                      role="tab"
+                      role='tab'
                       aria-selected={selected}
-                      type="button"
+                      type='button'
                       onClick={() => {
                         playPopSound();
                         setActiveLane(lane.id);
                       }}
                       className={`min-h-[48px] rounded-xl px-2.5 py-2 text-center transition-all cursor-pointer ${
                         selected
-                          ? 'bg-white shadow-sm text-slate-900'
-                          : 'text-slate-700 hover:bg-white/50'
+                          ? "bg-white shadow-sm text-slate-900"
+                          : "text-slate-700 hover:bg-white/50"
                       }`}
                     >
-                      <span className="block text-sm sm:text-base font-display font-bold leading-tight">
+                      <span className='block text-sm sm:text-base font-display font-bold leading-tight'>
                         {lane.emoji} {lane.label}
                       </span>
-                      <span className="block text-[10px] font-semibold opacity-65">
+                      <span className='block text-[10px] font-semibold opacity-65'>
                         {lane.shortDesc}
                       </span>
                     </button>
@@ -824,55 +944,70 @@ export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = ({
 
               {/* Role Separation Reassurance Note */}
               <p className={`text-xs text-center ${cfg.mutedText}`}>
-                {activeLane === 'mission'
-                  ? 'Your outgoing Santa mission stays strictly separate from the anonymous surprises your own Secret Santa sends you.'
-                  : activeLane === 'incoming'
-                    ? 'Enjoy anonymous letters, delivery updates, detective guesses, and your snow globe while your Santa stays a total mystery.'
-                    : 'Open Advent doors, spin the daily wheel, hunt for the peeking elf, and bake a gingerbread cookie!'}
+                {activeLane === "mission"
+                  ? "Your outgoing Santa mission stays strictly separate from the anonymous surprises your own Secret Santa sends you."
+                  : activeLane === "incoming"
+                    ? "Enjoy anonymous letters, delivery updates, detective guesses, and your snow globe while your Santa stays a total mystery."
+                    : "Open Advent doors, spin the daily wheel, hunt for the peeking elf, and bake a gingerbread cookie!"}
               </p>
 
               {/* Feature Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className='grid grid-cols-1 sm:grid-cols-2 gap-3'>
                 {laneTiles.map((tile) => {
                   const Icon = tile.icon;
                   const isLocked = Boolean(tile.lockedReason);
                   return (
-                    <div key={tile.id} className="relative">
-                      {event.elfChallengeEnabled && elfHydrated && tile.elfSpotId && (
-                        <PeekingElfWidget
-                          spotId={tile.elfSpotId}
-                          activeSpotId={clock.elfChallenge.spotId}
-                          alreadyFound={Boolean(elfDiscovery)}
-                          position="tile"
-                          onFoundElf={() => void handleCatchElf({ openModal: true })}
-                        />
-                      )}
+                    <div key={tile.id} className='relative'>
+                      {event.elfChallengeEnabled &&
+                        elfHydrated &&
+                        tile.elfSpotId && (
+                          <PeekingElfWidget
+                            spotId={tile.elfSpotId}
+                            activeSpotId={clock.elfChallenge.spotId}
+                            alreadyFound={Boolean(elfDiscovery)}
+                            position='tile'
+                            onFoundElf={() =>
+                              void handleCatchElf({openModal: true})
+                            }
+                          />
+                        )}
 
                       <button
-                        type="button"
+                        type='button'
                         disabled={isLocked}
                         onClick={() => openFeature(tile)}
                         className={`w-full text-left rounded-2xl border p-4 flex items-start gap-3.5 transition-all ${
                           isLocked
-                            ? 'bg-black/5 border-black/10 opacity-65 cursor-not-allowed'
-                            : 'bg-white/85 hover:bg-white border-black/10 hover:border-amber-400 hover:shadow-md cursor-pointer'
+                            ? "bg-black/5 border-black/10 opacity-65 cursor-not-allowed"
+                            : "bg-white/85 hover:bg-white border-black/10 hover:border-amber-400 hover:shadow-md cursor-pointer"
                         }`}
                       >
-                        <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-rose-100 to-amber-100 border border-amber-200/80 flex items-center justify-center text-2xl shrink-0">
-                          {tile.emoji}
+                        <div className='w-12 h-12 rounded-2xl bg-gradient-to-br from-rose-100 to-amber-100 border border-amber-200/80 flex items-center justify-center text-2xl shrink-0'>
+                          {tile.image ? (
+                            <img
+                              src={tile.image}
+                              alt=''
+                              aria-hidden='true'
+                              width={32}
+                              height={32}
+                              className='object-contain'
+                            />
+                          ) : (
+                            tile.emoji
+                          )}
                         </div>
-                        <div className="min-w-0 flex-1 space-y-0.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <p className="font-display font-bold text-base text-slate-900 truncate">
+                        <div className='min-w-0 flex-1 space-y-0.5'>
+                          <div className='flex items-center justify-between gap-2'>
+                            <p className='font-display font-bold text-base text-slate-900 truncate'>
                               {tile.title}
                             </p>
                             {isLocked ? (
-                              <Lock className="w-4 h-4 text-slate-400 shrink-0" />
+                              <Lock className='w-4 h-4 text-slate-400 shrink-0' />
                             ) : (
-                              <Icon className="w-4 h-4 text-rose-500 shrink-0" />
+                              <Icon className='w-4 h-4 text-rose-500 shrink-0' />
                             )}
                           </div>
-                          <p className="text-xs text-slate-600 leading-snug">
+                          <p className='text-xs text-slate-600 leading-snug'>
                             {isLocked ? tile.lockedReason : tile.subtitle}
                           </p>
                         </div>
@@ -885,39 +1020,47 @@ export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = ({
           ) : (
             <motion.div
               key={`feature-${activeFeature}-${resetRefreshTick}`}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              className="space-y-4"
+              initial={{opacity: 0, y: 10}}
+              animate={{opacity: 1, y: 0}}
+              exit={{opacity: 0, y: -8}}
+              className='space-y-4'
             >
-              <div className="flex items-center justify-between gap-3 pb-3 border-b border-black/10">
+              <div className='flex items-center justify-between gap-3 pb-3 border-b border-black/10'>
                 <button
-                  type="button"
+                  type='button'
                   onClick={() => {
                     playPopSound();
-                    setActiveFeature('overview');
+                    setActiveFeature("overview");
                   }}
                   className={`min-h-[40px] px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer ${cfg.secondaryBtnClass}`}
                 >
-                  <ArrowLeft className="w-4 h-4" />
+                  <ArrowLeft className='w-4 h-4' />
                   Back to Workshop
                 </button>
 
                 {event.elfChallengeEnabled && !elfDiscovery && (
                   <button
-                    type="button"
+                    type='button'
                     onClick={() => {
                       playPopSound();
-                      setActiveFeature('hidden-elf');
+                      setActiveFeature("hidden-elf");
                     }}
-                    className="text-xs font-semibold text-emerald-700 hover:underline cursor-pointer"
+                    className='text-xs font-semibold text-emerald-700 hover:underline cursor-pointer'
                   >
                     🧝 Elf Radar
                   </button>
                 )}
               </div>
 
-              <Suspense fallback={<div role="status" className="p-5 text-center">Loading festive activity…</div>}>{renderActiveFeature()}</Suspense>
+              <Suspense
+                fallback={
+                  <div role='status' className='p-5 text-center'>
+                    Loading festive activity…
+                  </div>
+                }
+              >
+                {renderActiveFeature()}
+              </Suspense>
             </motion.div>
           )}
         </AnimatePresence>
@@ -926,11 +1069,11 @@ export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = ({
       {/* Peeking Elf on footer spot */}
       {event.elfChallengeEnabled && elfHydrated && (
         <PeekingElfWidget
-          spotId="footer"
+          spotId='footer'
           activeSpotId={clock.elfChallenge.spotId}
           alreadyFound={Boolean(elfDiscovery)}
-          position="footer"
-          onFoundElf={() => void handleCatchElf({ openModal: true })}
+          position='footer'
+          onFoundElf={() => void handleCatchElf({openModal: true})}
         />
       )}
 
@@ -942,7 +1085,9 @@ export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = ({
         joke={clock.elfChallenge.reward.joke}
         onClose={() => setShowElfModal(false)}
         onOpenSnowGlobe={
-          event.snowGlobeRevealEnabled ? () => setActiveFeature('snow-globe') : undefined
+          event.snowGlobeRevealEnabled
+            ? () => setActiveFeature("snow-globe")
+            : undefined
         }
       />
     </section>

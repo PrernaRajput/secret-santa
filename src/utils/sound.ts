@@ -6,6 +6,7 @@
  */
 
 import type { ThemeId } from '../types/secretSanta';
+import loaderMusicUrl from '../assets/audio/ninja-hattori-hindi.mp3';
 
 const FAAAAH_AUDIO_URL = '/assets/aistudio/Fahhh_-_QuickSounds.com_21994c56.mp3';
 const CHRISTMAS_REVEAL_AUDIO_URL =
@@ -20,6 +21,7 @@ let faaaahAudio: HTMLAudioElement | null = null;
 let christmasRevealAudio: HTMLAudioElement | null = null;
 let chocolateRevealAudio: HTMLAudioElement | null = null;
 let snowGlobeAudio: HTMLAudioElement | null = null;
+let loaderAudio: HTMLAudioElement | null = null;
 let snowGlobeDesiredActive = false;
 let isMutedGlobal = false;
 const muteListeners = new Set<(muted: boolean) => void>();
@@ -75,6 +77,7 @@ export function subscribeSoundMuted(listener: (muted: boolean) => void): () => v
 export function setSoundMuted(muted: boolean) {
   isMutedGlobal = muted;
   if (muted) {
+    loaderAudio?.pause();
     if (faaaahAudio) {
       faaaahAudio.pause();
       faaaahAudio.currentTime = 0;
@@ -103,6 +106,35 @@ export function setSoundMuted(muted: boolean) {
 
 export function getSoundMuted(): boolean {
   return isMutedGlobal;
+}
+
+export async function startLoaderMusic(): Promise<boolean> {
+  if (isMutedGlobal || typeof Audio === 'undefined' || document.hidden) return false;
+  if (!loaderAudio) {
+    loaderAudio = new Audio(loaderMusicUrl);
+    loaderAudio.preload = 'auto';
+    loaderAudio.loop = true;
+    loaderAudio.volume = 0.35;
+  }
+  const audio = loaderAudio;
+  try {
+    await audio.play();
+    return loaderAudio === audio && !audio.paused && !isMutedGlobal;
+  } catch {
+    return false; // Retry from a user interaction if autoplay is blocked.
+  }
+}
+
+export function pauseLoaderMusic(): void {
+  loaderAudio?.pause();
+}
+
+export function stopLoaderMusic(): void {
+  if (!loaderAudio) return;
+  loaderAudio.pause();
+  loaderAudio.removeAttribute('src');
+  loaderAudio.load();
+  loaderAudio = null;
 }
 
 export async function startSnowGlobeMusic(): Promise<boolean> {

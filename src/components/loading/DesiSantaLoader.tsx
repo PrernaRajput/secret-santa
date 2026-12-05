@@ -1,5 +1,12 @@
 import React, {useEffect, useMemo, useRef, useState} from "react";
 import {motion} from "motion/react";
+import {
+  getSoundMuted,
+  subscribeSoundMuted,
+  startLoaderMusic,
+  pauseLoaderMusic,
+  stopLoaderMusic,
+} from "../../utils/sound";
 
 interface DesiSantaLoaderProps {
   onComplete: () => void;
@@ -26,19 +33,77 @@ export const DesiSantaLoader: React.FC<DesiSantaLoaderProps> = ({
   onComplete,
 }) => {
   const [progress, setProgress] = useState(0);
-  const [isDesktop, setIsDesktop] = useState(() => window.matchMedia('(min-width: 768px)').matches);
+  const [isMusicPlaying, setIsMusicPlaying] = useState(false);
+  const [globalMuted, setGlobalMuted] = useState(getSoundMuted);
+  const musicEnabledRef = useRef(true);
+  const activeRef = useRef(false);
+
+  const ensureMusicStartedIfWanted = () => {
+    if (!musicEnabledRef.current || getSoundMuted() || document.hidden) return;
+    void startLoaderMusic().then((ok) => {
+      if (activeRef.current) setIsMusicPlaying(ok);
+    });
+  };
+
   useEffect(() => {
-    const query = window.matchMedia('(min-width: 768px)');
+    let active = true;
+    activeRef.current = true;
+    const startIfWanted = () => {
+      if (!musicEnabledRef.current || getSoundMuted() || document.hidden)
+        return;
+      void startLoaderMusic().then((ok) => {
+        if (active) setIsMusicPlaying(ok);
+      });
+    };
+    const unsubMute = subscribeSoundMuted((muted) => {
+      if (!active) return;
+      setGlobalMuted(muted);
+      if (muted) setIsMusicPlaying(false);
+      else startIfWanted();
+    });
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        pauseLoaderMusic();
+        setIsMusicPlaying(false);
+      } else startIfWanted();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    startIfWanted();
+    return () => {
+      active = false;
+      activeRef.current = false;
+      unsubMute();
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      stopLoaderMusic();
+    };
+  }, []);
+
+  const toggleMusic = () => {
+    if (getSoundMuted()) return;
+    if (musicEnabledRef.current && isMusicPlaying) {
+      musicEnabledRef.current = false;
+      pauseLoaderMusic();
+      setIsMusicPlaying(false);
+    } else {
+      musicEnabledRef.current = true;
+      ensureMusicStartedIfWanted();
+    }
+  };
+  const [isDesktop, setIsDesktop] = useState(
+    () => window.matchMedia("(min-width: 768px)").matches,
+  );
+  useEffect(() => {
+    const query = window.matchMedia("(min-width: 768px)");
     const update = () => setIsDesktop(query.matches);
-    query.addEventListener('change', update);
-    return () => query.removeEventListener('change', update);
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
   }, []);
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
 
   useEffect(() => {
     const start = performance.now();
-    const durationMs = 3100;
+    const durationMs = 4740; // Plus the 260 ms completion pause: 5 seconds total.
     let rafId = 0;
     let completionTimer: number | undefined;
 
@@ -70,41 +135,41 @@ export const DesiSantaLoader: React.FC<DesiSantaLoaderProps> = ({
     () => (
       <>
         {isDesktop ? (
-<div className='absolute inset-0 overflow-hidden'>
-          <motion.div
-            initial={{x: 80, scale: 1.07, opacity: 0.6}}
-            animate={{x: 0, scale: 1.02, opacity: 1}}
-            transition={{duration: 1.4, ease: [0.16, 1, 0.3, 1]}}
-            className='absolute inset-0'
-          >
-            <img
-              src='/src/assets/images/desi_santa_buffalo_desktop_1795638737527.webp'
-              alt='Desi Santa Claus riding a decorated black Indian water buffalo in a snowy midnight village'
-              referrerPolicy='no-referrer'
-              className='w-full h-full object-cover object-left animate-gallop'
-            />
-          </motion.div>
-          {/* Right-side cinematic readability gradient */}
-          <div className='absolute inset-0 bg-gradient-to-r from-transparent via-[#060d24]/35 to-[#060d24]/95' />
-        </div>
+          <div className='absolute inset-0 overflow-hidden'>
+            <motion.div
+              initial={{x: 80, scale: 1.07, opacity: 0.6}}
+              animate={{x: 0, scale: 1.02, opacity: 1}}
+              transition={{duration: 1.4, ease: [0.16, 1, 0.3, 1]}}
+              className='absolute inset-0'
+            >
+              <img
+                src='/src/assets/images/desi_santa_buffalo_desktop_1795638737527.webp'
+                alt='Desi Santa Claus riding a decorated black Indian water buffalo in a snowy midnight village'
+                referrerPolicy='no-referrer'
+                className='w-full h-full object-cover object-left animate-gallop'
+              />
+            </motion.div>
+            {/* Right-side cinematic readability gradient */}
+            <div className='absolute inset-0 bg-gradient-to-r from-transparent via-[#060d24]/35 to-[#060d24]/95' />
+          </div>
         ) : (
-<div className='absolute inset-0 overflow-hidden'>
-          <motion.div
-            initial={{x: 55, scale: 1.06, opacity: 0.7}}
-            animate={{x: 0, scale: 1.02, opacity: 1}}
-            transition={{duration: 1.3, ease: [0.16, 1, 0.3, 1]}}
-            className='absolute inset-0'
-          >
-            <img
-              src='/src/assets/images/desi_santa_buffalo_mobile_1795638738554.webp'
-              alt='Desi Santa Claus riding a decorated black Indian water buffalo'
-              referrerPolicy='no-referrer'
-              className='w-full h-full object-cover object-top animate-gallop'
-            />
-          </motion.div>
-          {/* Lower-third readability gradient */}
-          <div className='absolute inset-0 bg-gradient-to-b from-transparent via-[#060d24]/25 to-[#060d24]/95' />
-        </div>
+          <div className='absolute inset-0 overflow-hidden'>
+            <motion.div
+              initial={{x: 55, scale: 1.06, opacity: 0.7}}
+              animate={{x: 0, scale: 1.02, opacity: 1}}
+              transition={{duration: 1.3, ease: [0.16, 1, 0.3, 1]}}
+              className='absolute inset-0'
+            >
+              <img
+                src='/src/assets/images/desi_santa_buffalo_mobile_1795638738554.webp'
+                alt='Desi Santa Claus riding a decorated black Indian water buffalo'
+                referrerPolicy='no-referrer'
+                className='w-full h-full object-cover object-top animate-gallop'
+              />
+            </motion.div>
+            {/* Lower-third readability gradient */}
+            <div className='absolute inset-0 bg-gradient-to-b from-transparent via-[#060d24]/25 to-[#060d24]/95' />
+          </div>
         )}
 
         {/* Magical Golden Particle Trail */}
@@ -151,11 +216,48 @@ export const DesiSantaLoader: React.FC<DesiSantaLoaderProps> = ({
       initial={{opacity: 1}}
       exit={{opacity: 0, transition: {duration: 0.45}}}
       className='fixed inset-0 z-50 overflow-hidden bg-[#060d24] text-[#fef3c7] select-none'
+      onClick={(event) => {
+        if (
+          event.target instanceof Element &&
+          event.target.closest("[data-loader-music]")
+        )
+          return;
+        ensureMusicStartedIfWanted();
+      }}
+      onKeyDown={(event) => {
+        if (
+          event.target instanceof Element &&
+          event.target.closest("[data-loader-music]")
+        )
+          return;
+        ensureMusicStartedIfWanted();
+      }}
       role='status'
       aria-live='polite'
       aria-label={`Secret Santa loading ${progress}%`}
     >
       {artwork}
+      <button
+        type='button'
+        onClick={toggleMusic}
+        disabled={globalMuted}
+        aria-pressed={isMusicPlaying && !globalMuted}
+        data-loader-music
+        aria-label={
+          globalMuted
+            ? "Sound muted"
+            : isMusicPlaying
+              ? "Pause loading music"
+              : "Play loading music"
+        }
+        className='absolute top-5 right-5 z-20 rounded-full border border-amber-200/40 bg-[#060d24]/80 px-4 py-3 text-sm text-amber-100 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-200'
+      >
+        {globalMuted
+          ? "Sound muted"
+          : isMusicPlaying
+            ? "Pause music"
+            : "Play music"}
+      </button>
 
       {/* Responsive UI Overlay: Desktop Right Half / Mobile Lower Safe Area */}
       <div className='relative z-10 h-full w-full flex flex-col justify-end md:justify-center md:items-end px-6 pb-12 md:pb-0 md:pr-16 lg:pr-24'>
@@ -196,7 +298,7 @@ export const DesiSantaLoader: React.FC<DesiSantaLoaderProps> = ({
             </div>
           </div>
 
-          <p className='pt-2 text-xs text-amber-100/60 tracking-wide'>
+          <p className='inline-block max-w-full rounded-2xl border border-amber-200/50 bg-[#060d24]/85 px-5 py-3 text-base sm:text-lg font-bold leading-relaxed text-amber-100 shadow-[0_4px_20px_rgba(251,191,36,0.15)]'>
             Made by धीरज and प्रेरणा Pvt LTD
           </p>
         </motion.div>

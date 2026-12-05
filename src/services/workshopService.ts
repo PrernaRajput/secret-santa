@@ -10,7 +10,7 @@ import {
   updateDoc,
   where,
 } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from './firebase';
+import { auth, db, handleFirestoreError, OperationType } from './firebase';
 import { claimGoldenDetectiveCrown } from './secretSantaService';
 import {
   AdventUnlockRecord,
@@ -1122,7 +1122,23 @@ export async function sendThankYouCard(params: {
 
 // ---------- Feature 4: Daily Advent Surprises ----------
 
-export async function fetchAdventUnlocks(
+const pendingAdventReads = new Map<string, Promise<AdventUnlockRecord[]>>();
+
+export function fetchAdventUnlocks(participantKey: string, liveMode: boolean): Promise<AdventUnlockRecord[]> {
+  if (!liveMode) return readAdventUnlocks(participantKey, false);
+  const key = `${auth.currentUser?.uid || 'anonymous'}:${participantKey}`;
+  const pending = pendingAdventReads.get(key);
+  if (pending) return pending;
+  // Share only concurrent requests. No retained private data or stale progress
+  // after mutations, resets, account changes, or subsequent screen visits.
+  const request = readAdventUnlocks(participantKey, true).finally(() => {
+    if (pendingAdventReads.get(key) === request) pendingAdventReads.delete(key);
+  });
+  pendingAdventReads.set(key, request);
+  return request;
+}
+
+async function readAdventUnlocks(
   participantKey: string,
   liveMode: boolean
 ): Promise<AdventUnlockRecord[]> {

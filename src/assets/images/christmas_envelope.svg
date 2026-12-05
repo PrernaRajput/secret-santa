@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="768" height="768" viewBox="0 0 768 768" role="img" aria-labelledby="title desc">
+  <title id="title">Christmas invitation envelope</title>
+  <desc id="desc">Red open Christmas envelope with a cream letter, Christmas tree, handwritten lines and holly decoration.</desc>
+  <defs>
+    <linearGradient id="envelope" x1="0" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#F73D33"/>
+      <stop offset="1" stop-color="#E72624"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFF7DF"/>
+      <stop offset="1" stop-color="#FFF0C9"/>
+    </linearGradient>
+  </defs>
+  <!-- open triangular envelope flap behind the letter -->
+  <path d="M116 286 352 110 Q380 88 405 106 L661 288 647 490 113 491Z" fill="#D41C20" stroke="#6F1518" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M125 285 356 116 Q382 96 407 114 L651 286 394 468Z" fill="#CA1D20"/>
+  <!-- cream letter and its folded top-right corner -->
+  <path d="M196 195 Q181 198 177 222 L175 381 341 468 573 376 574 273 533 193Z" fill="url(#paper)" stroke="#DCA65A" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M531 194 530 245 Q529 269 553 270 L574 272" fill="none" stroke="#DCA65A" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M532 198 570 262 551 261 Q538 259 537 244Z" fill="#FFEDC6"/>
+  <!-- little Christmas tree -->
+  <path d="M278 225 283 235 294 236 285 244 288 255 278 248 268 255 271 244 262 236 273 235Z" fill="#CE9B46"/>
+  <path d="m279 250-24 39 10 0-21 32 13 1-21 28q44 19 87 0l-20-28 13-1-22-32 11 0Z" fill="#367744" stroke="#285C36" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M259 287 Q278 299 300 285 M250 319 Q279 335 310 319 M240 345 Q278 366 320 345" fill="none" stroke="#77A86A" stroke-width="3" stroke-linecap="round"/>
+  <path d="M274 353h13v13h-13z" fill="#67331E"/>
+  <circle cx="266" cy="303" r="3.1" fill="#DD4C45"/><circle cx="294" cy="325" r="2.8" fill="#DAA745"/><circle cx="265" cy="340" r="2.5" fill="#D44B43"/>
+  <!-- handwritten message lines -->
+  <g fill="none" stroke="#4B1717" stroke-width="4.5" stroke-linecap="round">
+    <path d="M363 307 Q447 310 539 306"/>
+    <path d="M347 346 Q434 346 519 344"/>
+    <path d="M297 386 Q376 384 490 382"/>
+  </g>
+  <!-- side flaps and red front pocket -->
+  <path d="M117 286 351 450 118 653Q109 645 109 626L110 310Q110 296 117 286Z" fill="#F22E2B" stroke="#751818" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M660 286 413 452 651 654Q661 648 661 630L663 311Q663 296 660 286Z" fill="#ED2D2A" stroke="#751818" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M118 654 356 446Q384 424 407 445L651 655Q641 668 620 670L145 670Q128 670 118 654Z" fill="url(#envelope)" stroke="#751818" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M135 330 136 548" fill="none" stroke="#FF7E6B" stroke-width="9" stroke-linecap="round" opacity=".75"/>
+  <!-- small holly seal above front flap -->
+  <path d="M374 453Q362 445 360 458Q369 474 385 477Q383 461 374 453Z" fill="#347C42"/>
+  <path d="M396 452Q410 443 415 458Q407 471 390 476Q391 460 396 452Z" fill="#2F733A"/>
+  <path d="M371 447Q382 437 395 449Q395 459 383 459Q374 458 371 447Z" fill="#E9B65C"/>
+</svg>

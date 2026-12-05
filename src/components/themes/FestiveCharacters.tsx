@@ -1,5 +1,5 @@
-import React from 'react';
-import { motion } from 'motion/react';
+import React, { useEffect, useRef, useState } from 'react';
+import { motion, useInView, useReducedMotion } from 'motion/react';
 import { ThemeId } from '../../types/secretSanta';
 
 interface FestiveCharactersProps {
@@ -18,6 +18,16 @@ export const FestiveCharacters: React.FC<FestiveCharactersProps> = ({
   compact = false,
 }) => {
   const isLaughing = mood === 'laughing';
+  const rootRef = useRef<HTMLDivElement>(null);
+  const inView = useInView(rootRef);
+  const reducedMotion = useReducedMotion();
+  const [visible, setVisible] = useState(() => !document.hidden);
+  useEffect(() => {
+    const sync = () => setVisible(!document.hidden);
+    document.addEventListener('visibilitychange', sync);
+    return () => document.removeEventListener('visibilitychange', sync);
+  }, []);
+  const animateDecorations = visible && inView && !reducedMotion;
   const isCelebrating = mood === 'celebrating';
   const isFainting = mood === 'fainting';
   const isDesi = theme === 'funny';
@@ -25,6 +35,7 @@ export const FestiveCharacters: React.FC<FestiveCharactersProps> = ({
 
   return (
     <div
+      ref={rootRef}
       className={`relative mx-auto flex items-end justify-center pointer-events-none select-none ${
         compact ? 'h-24 w-64' : 'h-32 sm:h-36 w-72 sm:w-80'
       }`}
@@ -33,7 +44,7 @@ export const FestiveCharacters: React.FC<FestiveCharactersProps> = ({
       {/* Left Buddy: Cool Indian Bhaisa (Water Buffalo) in Funny Desi theme, else Reindeer */}
       <motion.div
         animate={
-          isLaughing
+          !animateDecorations ? { rotate: 0, y: 0 } : isLaughing
             ? { rotate: [-12, 12, -10, 10, 0], y: [0, -6, 0] }
             : isCelebrating
               ? { y: [0, -12, 0], rotate: [-6, 6, -6] }
@@ -42,7 +53,7 @@ export const FestiveCharacters: React.FC<FestiveCharactersProps> = ({
                 : { y: [0, -4, 0], rotate: [-3, 3, -3] }
         }
         transition={{
-          repeat: Infinity,
+          repeat: animateDecorations ? Infinity : 0,
           duration: isLaughing ? 0.8 : isDesi ? 1.5 : 2.6,
           ease: 'easeInOut',
         }}
@@ -150,7 +161,7 @@ export const FestiveCharacters: React.FC<FestiveCharactersProps> = ({
       {/* Center 3D Santa (Desi Santa Ji with Rajasthani Pagdi, Sherwani & Bhangra Bounce in Funny theme) */}
       <motion.div
         animate={
-          isFainting
+          !animateDecorations ? { rotate: 0, y: 0 } : isFainting
             ? { rotate: [0, -25, 22, -18, 90], y: [0, -8, 12] }
             : isLaughing
               ? { y: [0, -10, 0], scale: [1, 1.07, 1] }
@@ -345,7 +356,7 @@ export const FestiveCharacters: React.FC<FestiveCharactersProps> = ({
       {/* Right Buddy: Desi Reindeer with Pagdi & Kulhad Chai (Funny), Gingerbread (Chocolate), or Reindeer (Santa) */}
       <motion.div
         animate={
-          isLaughing
+          !animateDecorations ? { rotate: 0, y: 0 } : isLaughing
             ? { rotate: [12, -12, 10, -10, 0], y: [0, -6, 0] }
             : isCelebrating
               ? { y: [0, -11, 0], rotate: [6, -6, 6] }
@@ -354,7 +365,7 @@ export const FestiveCharacters: React.FC<FestiveCharactersProps> = ({
                 : { y: [0, -4, 0], rotate: [3, -3, 3] }
         }
         transition={{
-          repeat: Infinity,
+          repeat: animateDecorations ? Infinity : 0,
           duration: isLaughing ? 0.75 : isDesi ? 1.55 : 2.9,
           ease: 'easeInOut',
         }}
