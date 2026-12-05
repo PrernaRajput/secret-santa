@@ -408,7 +408,7 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
                       maxLength={12}
                       value={address.postalCode}
                       onChange={(e) =>
-                        setAddress({...address, postalCode: e.target.value})
+                        setAddress({...address, postalCode: e.target.value.replace(/\D/g, '')})
                       }
                       placeholder={copy.postalCode}
                       className={`w-full min-h-[44px] rounded-2xl border px-4 py-2 text-sm font-mono-tabular focus:outline-none focus:ring-2 ${cfg.inputClass}`}
@@ -425,11 +425,12 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
                     <DetailsInput
                       id='addr-phone'
                       type='tel'
+                      inputMode='numeric'
                       required
                       maxLength={20}
                       value={address.phone}
                       onChange={(e) =>
-                        setAddress({...address, phone: e.target.value})
+                        setAddress({...address, phone: e.target.value.replace(/\D/g, '')})
                       }
                       placeholder={copy.phone}
                       className={`w-full min-h-[44px] rounded-2xl border px-4 py-2 text-sm font-mono-tabular focus:outline-none focus:ring-2 ${cfg.inputClass}`}

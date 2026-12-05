@@ -11,15 +11,15 @@ export const participantAddressSchema = z.object({
   postalCode: z
     .string()
     .trim()
-    .regex(/^[A-Za-z0-9\s-]{4,12}$/, 'Enter a valid PIN / Postal code (e.g. 122011)'),
+    .regex(/^[0-9]{4,12}$/, 'Enter a PIN / Postal code using digits only (e.g. 122011)'),
   phone: z
     .string()
     .trim()
     .min(1, 'Please enter your delivery phone number')
     .max(20)
     .refine(
-      (val) => /^[+]?[0-9\s()-]{8,18}$/.test(val),
-      'Enter a valid delivery phone number'
+      (val) => /^[0-9]{8,18}$/.test(val),
+      'Enter a delivery phone number using 8–18 digits only'
     ),
 });
 
