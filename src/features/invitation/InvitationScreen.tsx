@@ -91,20 +91,6 @@ export const InvitationScreen: React.FC<InvitationScreenProps> = ({
 
   return (
     <div className='min-h-screen w-full bg-[#070709] text-white flex flex-col justify-between px-4 py-6 sm:py-10 relative overflow-hidden'>
-      {/* Subtle top-right Admin access */}
-      <div className='w-full max-w-2xl mx-auto flex items-center justify-between text-xs text-stone-400'>
-        <span className='font-medium tracking-wide text-stone-500'>
-          {eventName}
-        </span>
-        <button
-          type='button'
-          onClick={onOpenAdmin}
-          className='px-3 py-1.5 rounded-lg text-stone-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer whitespace-nowrap'
-        >
-          Admin Console
-        </button>
-      </div>
-
       {/* Main Warm-Cream Invitation Card matching design reference */}
       <main className='w-full max-w-2xl mx-auto my-auto py-6 flex flex-col items-center'>
         <motion.div
