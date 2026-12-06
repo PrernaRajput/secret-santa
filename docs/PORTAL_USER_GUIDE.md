@@ -86,18 +86,18 @@ The snow globe has its own music interaction. Global mute still takes precedence
 
 The **Your Details** heading stays visible while you scroll the form. Complete the fields below, then use the submit button at the bottom; its wording changes with the theme.
 
-| Field | What to enter | Required? |
-| --- | --- | --- |
-| Name | The name Santa should use for you. | Yes |
-| Address line 1 | House/flat number, building, and street information needed for delivery. | Yes |
-| Address line 2 | Additional area or building details. | No |
-| Landmark | A nearby location that helps identify the address. | No |
-| City and state | The delivery city and state. | Yes |
-| Postal/PIN code | Your valid delivery postal code, using digits only. | Yes |
-| Phone | A reachable delivery phone number, using digits only. | Yes |
-| Delivery instructions | Useful directions, such as which gate or reception desk to use. | No |
-| Amazon wishlist link | A wishlist link that your Santa can open. | No |
-| Gift clues/interests | Choose between one and five interests; add a custom clue if needed. | Yes |
+| Field                 | What to enter                                                            | Required? |
+| --------------------- | ------------------------------------------------------------------------ | --------- |
+| Name                  | The name Santa should use for you.                                       | Yes       |
+| Address line 1        | House/flat number, building, and street information needed for delivery. | Yes       |
+| Address line 2        | Additional area or building details.                                     | No        |
+| Landmark              | A nearby location that helps identify the address.                       | No        |
+| City and state        | The delivery city and state.                                             | Yes       |
+| Postal/PIN code       | Your valid delivery postal code, using digits only.                      | Yes       |
+| Phone                 | A reachable delivery phone number, using digits only.                    | Yes       |
+| Delivery instructions | Useful directions, such as which gate or reception desk to use.          | No        |
+| Wishlist link         | A wishlist link that your Santa can open.                                | No        |
+| Gift clues/interests  | Choose between one and five interests; add a custom clue if needed.      | Yes       |
 
 Enter accurate contact information even though messages inside the anonymous mailbox block phone numbers and email addresses. Delivery details and anonymous chat serve different purposes.
 
@@ -131,13 +131,13 @@ Open this feature in the Workshop to share optional gift-safety preferences, inc
 
 The Home screen shows the relevant countdowns and event state. These milestones have different meanings:
 
-| Milestone | What it means |
-| --- | --- |
+| Milestone             | What it means                                                                  |
+| --------------------- | ------------------------------------------------------------------------------ |
 | Registration deadline | The last opportunity to join or complete registration under the group’s rules. |
-| Matching | The organiser assigns each Santa a recipient. |
-| Recipient reveal | You can discover the person you are buying for. |
-| Gift deadline | The group’s target date for the gift exchange or delivery. |
-| Santa identity reveal | You can discover who was buying for you. |
+| Matching              | The organiser assigns each Santa a recipient.                                  |
+| Recipient reveal      | You can discover the person you are buying for.                                |
+| Gift deadline         | The group’s target date for the gift exchange or delivery.                     |
+| Santa identity reveal | You can discover who was buying for you.                                       |
 
 Reaching a scheduled time does not replace matching: assignments must also exist. Follow the portal’s displayed availability and the organiser’s announcements.
 
@@ -168,10 +168,10 @@ The Workshop groups its features into **Incoming Magic**, **Secret Mission**, an
 
 There are two separate mailboxes:
 
-| Mailbox | Who you are talking to | Typical use |
-| --- | --- | --- |
-| Message Your Giftee | The person you are buying for. | Ask about preferences or give a delivery hint. |
-| Letters From Your Santa | The person buying for you. | Answer questions and help them choose your surprise. |
+| Mailbox                 | Who you are talking to         | Typical use                                          |
+| ----------------------- | ------------------------------ | ---------------------------------------------------- |
+| Message Your Giftee     | The person you are buying for. | Ask about preferences or give a delivery hint.       |
+| Letters From Your Santa | The person buying for you.     | Answer questions and help them choose your surprise. |
 
 To send a message:
 
@@ -187,13 +187,13 @@ Phone numbers and email addresses are blocked in anonymous messages. Avoid shari
 
 Open **Santa’s Sleigh Tracker** when you want to update the present you are sending.
 
-| Stage | When to use it |
-| --- | --- |
-| Preparing Gift | You are planning and reviewing gift clues. |
-| Gift Ordered | You have bought or ordered the gift. |
-| Gift Wrapped | The gift is wrapped and ready. |
-| Out for Delivery | The gift has been dispatched or is on its way. |
-| Delivered | Delivery has taken place according to the information you have. |
+| Stage            | When to use it                                                  |
+| ---------------- | --------------------------------------------------------------- |
+| Preparing Gift   | You are planning and reviewing gift clues.                      |
+| Gift Ordered     | You have bought or ordered the gift.                            |
+| Gift Wrapped     | The gift is wrapped and ready.                                  |
+| Out for Delivery | The gift has been dispatched or is on its way.                  |
+| Delivered        | Delivery has taken place according to the information you have. |
 
 Select the appropriate stage and save the update. Add a short recipient-visible delivery note if helpful. That note appears as a golden scroll in the Santa theme, a handwritten-style postcard in Chocolate, or a speech bubble in Funny.
 
@@ -339,26 +339,26 @@ This section is for authorised administrators. Available tabs and actions depend
 
 ### Platform management
 
-| Area | How to use it |
-| --- | --- |
-| Overview | Review platform-level information before investigating a group. |
-| All Groups | Locate the relevant group and inspect its state. |
-| Users & Roles | Review accounts and assign only the access their responsibilities require. |
-| Organiser Access | Review organiser access through the available approval controls. |
-| System Settings | Manage platform-wide settings within your permissions. |
-| Audit Logs | Review recorded administrative actions. |
+| Area             | How to use it                                                              |
+| ---------------- | -------------------------------------------------------------------------- |
+| Overview         | Review platform-level information before investigating a group.            |
+| All Groups       | Locate the relevant group and inspect its state.                           |
+| Users & Roles    | Review accounts and assign only the access their responsibilities require. |
+| Organiser Access | Review organiser access through the available approval controls.           |
+| System Settings  | Manage platform-wide settings within your permissions.                     |
+| Audit Logs       | Review recorded administrative actions.                                    |
 
 ### Event controls
 
-| Area | How to use it |
-| --- | --- |
-| Timers & Event | Save event settings and review registration and reveal timings. |
-| Budget & Workshop | Set the spending guide, feature switches, activity windows, Advent catch-up, quiz retakes, and guessing limits. |
-| Invitations | Create and manage event invitations. |
-| Participants | Review participant records and available management actions. |
-| Recovery & Delivery | Review recovery requests and delivery issues, then use the supported resolution controls. |
-| Co-Admins | Manage authorised co-administrator access. |
-| Resets | Reset selected feature progress for testing or an authorised correction. |
+| Area                | How to use it                                                                                                   |
+| ------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Timers & Event      | Save event settings and review registration and reveal timings.                                                 |
+| Budget & Workshop   | Set the spending guide, feature switches, activity windows, Advent catch-up, quiz retakes, and guessing limits. |
+| Invitations         | Create and manage event invitations.                                                                            |
+| Participants        | Review participant records and available management actions.                                                    |
+| Recovery & Delivery | Review recovery requests and delivery issues, then use the supported resolution controls.                       |
+| Co-Admins           | Manage authorised co-administrator access.                                                                      |
+| Resets              | Reset selected feature progress for testing or an authorised correction.                                        |
 
 ### Reset feature progress carefully
 
@@ -374,56 +374,56 @@ A feature reset can remove saved data. It is different from pausing a feature, c
 
 ## Privacy and sharing
 
-| Information | Participant-facing sharing behaviour |
-| --- | --- |
-| Delivery profile and gift clues | Used to help your assigned Santa fulfil the gifting mission when access is available. |
-| Wishlist link | Shared to help your Santa choose a gift; check the external list’s own visibility settings. |
-| Dislikes and sensitive preferences | Follow the preference section’s sharing and opt-in controls. |
-| Dietary/allergy notes | Require explicit opt-in to share with your Santa. |
-| Anonymous mailbox | Routes between the relevant Santa and giftee without displaying the Santa’s identity early. |
-| Delivery note | Visible to the gift recipient. |
-| Private courier reference | Kept separate from recipient-visible delivery information. |
-| Personal invitation/recovery link | Provides access; keep it private. |
+| Information                        | Participant-facing sharing behaviour                                                        |
+| ---------------------------------- | ------------------------------------------------------------------------------------------- |
+| Delivery profile and gift clues    | Used to help your assigned Santa fulfil the gifting mission when access is available.       |
+| Wishlist link                      | Shared to help your Santa choose a gift; check the external list’s own visibility settings. |
+| Dislikes and sensitive preferences | Follow the preference section’s sharing and opt-in controls.                                |
+| Dietary/allergy notes              | Require explicit opt-in to share with your Santa.                                           |
+| Anonymous mailbox                  | Routes between the relevant Santa and giftee without displaying the Santa’s identity early. |
+| Delivery note                      | Visible to the gift recipient.                                                              |
+| Private courier reference          | Kept separate from recipient-visible delivery information.                                  |
+| Personal invitation/recovery link  | Provides access; keep it private.                                                           |
 
 Anonymity protects the gifting surprise. It is not a promise that reported messages or operational records are hidden from authorised moderation and support processes. Share only what the exchange needs.
 
 ## Troubleshooting
 
-| What you see | What to do |
-| --- | --- |
-| A required-field error | Read the inline message, correct the field, and submit again. The details form moves to the first invalid field. |
-| Letters cannot be entered in phone/PIN | These fields intentionally accept digits only. |
-| A wishlist cannot be opened | Replace it with a viewable share link and test it outside your signed-in shopping account. |
-| A locked Workshop card | Read the card’s reason; check matching, reveal time, feature availability, or receipt confirmation as applicable. |
-| Recipient reveal is unavailable after the countdown | Ask the organiser to verify completed matching and the group’s reveal settings. |
-| Gift tracking seems wrong | Check whether you are viewing incoming or outgoing. Confirm that the sender saved the stage. Use the retry/refresh control if a sync error appears. |
-| A gift says Delivered but has not arrived | Do not confirm receipt. Check likely delivery locations and submit a delivery problem report. |
-| A mailbox message is rejected | Remove phone numbers/email addresses and check the character limit and messaging window. |
-| A thank-you card is locked | Confirm actual gift receipt first and check whether the feature is enabled. |
-| An Advent door says Missed | Its window passed with catch-up disabled. Ask the organiser about catch-up settings. |
-| Reset Advent progress still shows locked doors | Resetting progress does not change the opening schedule. |
-| The wheel or elf challenge is unavailable again today | Your daily opportunity may already be used. Check the displayed availability and event timezone. |
-| Music does not start | Enable sound, press Play, and interact with the page; browser autoplay restrictions may apply. |
-| A panel has more content on mobile | Scroll inside the form, grid, or Workshop panel to reach the remaining content. |
-| You see preview/local-mode information | Treat it as a demonstration, not confirmation of a live participant update. Use your actual group invitation for the exchange. |
-| You lost access or changed devices | Use your original personal link or submit a recovery request. |
-| An organiser/admin control is missing | Check the signed-in account and selected group; permissions determine which controls are available. |
+| What you see                                          | What to do                                                                                                                                          |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A required-field error                                | Read the inline message, correct the field, and submit again. The details form moves to the first invalid field.                                    |
+| Letters cannot be entered in phone/PIN                | These fields intentionally accept digits only.                                                                                                      |
+| A wishlist cannot be opened                           | Replace it with a viewable share link and test it outside your signed-in shopping account.                                                          |
+| A locked Workshop card                                | Read the card’s reason; check matching, reveal time, feature availability, or receipt confirmation as applicable.                                   |
+| Recipient reveal is unavailable after the countdown   | Ask the organiser to verify completed matching and the group’s reveal settings.                                                                     |
+| Gift tracking seems wrong                             | Check whether you are viewing incoming or outgoing. Confirm that the sender saved the stage. Use the retry/refresh control if a sync error appears. |
+| A gift says Delivered but has not arrived             | Do not confirm receipt. Check likely delivery locations and submit a delivery problem report.                                                       |
+| A mailbox message is rejected                         | Remove phone numbers/email addresses and check the character limit and messaging window.                                                            |
+| A thank-you card is locked                            | Confirm actual gift receipt first and check whether the feature is enabled.                                                                         |
+| An Advent door says Missed                            | Its window passed with catch-up disabled. Ask the organiser about catch-up settings.                                                                |
+| Reset Advent progress still shows locked doors        | Resetting progress does not change the opening schedule.                                                                                            |
+| The wheel or elf challenge is unavailable again today | Your daily opportunity may already be used. Check the displayed availability and event timezone.                                                    |
+| Music does not start                                  | Enable sound, press Play, and interact with the page; browser autoplay restrictions may apply.                                                      |
+| A panel has more content on mobile                    | Scroll inside the form, grid, or Workshop panel to reach the remaining content.                                                                     |
+| You see preview/local-mode information                | Treat it as a demonstration, not confirmation of a live participant update. Use your actual group invitation for the exchange.                      |
+| You lost access or changed devices                    | Use your original personal link or submit a recovery request.                                                                                       |
+| An organiser/admin control is missing                 | Check the signed-in account and selected group; permissions determine which controls are available.                                                 |
 
 For unresolved issues, contact your organiser with the group name, feature name, and a short description of what happened. Do not post your personal access link publicly.
 
 ## Glossary
 
-| Term | Meaning |
-| --- | --- |
-| Your Santa | The person buying a gift for you. |
-| Giftee / recipient | The person you are buying a gift for. |
-| Incoming | The gift, messages, and updates coming to you. |
+| Term                      | Meaning                                                    |
+| ------------------------- | ---------------------------------------------------------- |
+| Your Santa                | The person buying a gift for you.                          |
+| Giftee / recipient        | The person you are buying a gift for.                      |
+| Incoming                  | The gift, messages, and updates coming to you.             |
 | Outgoing / secret mission | The gift and messages you send to your assigned recipient. |
-| Matching | Assigning each participant a gifting recipient. |
-| Recipient reveal | Showing you whom you will buy for. |
-| Identity reveal | Showing who bought for you. |
-| Receipt confirmation | Your acknowledgement that you actually received the gift. |
-| Collectible | A digital reward, such as an ornament, badge, or title. |
-| Head Elf | An authorised group organiser. |
+| Matching                  | Assigning each participant a gifting recipient.            |
+| Recipient reveal          | Showing you whom you will buy for.                         |
+| Identity reveal           | Showing who bought for you.                                |
+| Receipt confirmation      | Your acknowledgement that you actually received the gift.  |
+| Collectible               | A digital reward, such as an ornament, badge, or title.    |
+| Head Elf                  | An authorised group organiser.                             |
 
 Enjoy the mystery, keep your clues thoughtful, and give your Santa enough information to make the surprise special. 🎁
