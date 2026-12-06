@@ -829,7 +829,7 @@ export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = React.memo(({
       className={`relative w-full h-full min-h-0 rounded-[28px] overflow-y-auto overscroll-contain ${cfg.cardClass}`}
     >
       {/* Illustrated Workshop Banner */}
-      <div className='sticky top-0 z-20 h-44 sm:h-52 w-full overflow-hidden bg-slate-950'>
+      <div className='relative sm:sticky sm:top-0 z-20 h-44 sm:h-52 w-full overflow-hidden bg-slate-950'>
         <img
           src={workshopHeroImg}
           alt="Santa's Workshop featuring the magical mailbox, delivery sleigh, Advent calendar, and snow globe"

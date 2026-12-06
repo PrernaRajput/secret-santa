@@ -146,7 +146,7 @@ export const JoinQuestionScreen: React.FC<JoinQuestionScreenProps> = ({
         <div className='p-6 sm:p-8 text-center space-y-5'>
           <div className='space-y-2'>
             <h1
-              className={`font-display text-3xl sm:text-4xl font-bold text-balance ${cfg.cardText}`}
+              className={`font-display text-[20px] sm:text-xl font-bold text-balance ${cfg.cardText}`}
             >
               {theme === "funny"
                 ? "Desi Secret Santa join karoge? 🥁🎁"
@@ -167,7 +167,7 @@ export const JoinQuestionScreen: React.FC<JoinQuestionScreenProps> = ({
               whileTap={{scale: 0.97}}
               onClick={handleYes}
               disabled={joining}
-              className='w-full sm:w-auto sm:min-w-[300px] min-h-[58px] px-8 py-3.5 rounded-full btn-3d-green text-white font-display text-xl sm:text-2xl font-bold cursor-pointer inline-flex items-center justify-center gap-2'
+              className='w-full sm:w-auto sm:min-w-[300px] min-h-[48px] sm:min-h-[58px] px-6 sm:px-8 py-2.5 sm:py-3.5 rounded-full btn-3d-green text-white font-display text-lg sm:text-2xl font-bold cursor-pointer inline-flex items-center justify-center gap-2'
             >
               {joining
                 ? theme === "funny"

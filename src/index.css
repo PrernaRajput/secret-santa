@@ -1,12 +1,12 @@
 @import "tailwindcss";
 
-@layer base {
-  :root {
-    --font-display: 'Fredoka', ui-rounded, system-ui, sans-serif;
-    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
-    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-  }
+@theme {
+  --font-display: 'Fredoka', ui-rounded, system-ui, sans-serif;
+  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
 
+@layer base {
   body {
     background-color: #070709;
   }
@@ -17,10 +17,6 @@
     overflow-x: hidden;
     -webkit-tap-highlight-color: transparent;
   }
-}
-
-.font-display {
-  font-family: var(--font-display);
 }
 
 /* These screens scroll inside their cards, including on touch devices. */
