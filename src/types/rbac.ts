@@ -206,50 +206,6 @@ export interface GroupAnnouncement {
   createdAt: Date;
 }
 
-export type AuditActionType =
-  | 'USER_PROMOTED_ORGANISER'
-  | 'USER_REVOKED_ORGANISER'
-  | 'USER_SUSPENDED'
-  | 'USER_REACTIVATED'
-  | 'GRANT_ADDED'
-  | 'GRANT_UPDATED'
-  | 'GRANT_REVOKED'
-  | 'OWNERSHIP_TRANSFERRED'
-  | 'GROUP_CREATED'
-  | 'GROUP_UPDATED'
-  | 'GROUP_LIFECYCLE_CHANGED'
-  | 'GROUP_ARCHIVED'
-  | 'GROUP_DELETED'
-  | 'GROUP_DUPLICATED'
-  | 'INVITE_CREATED'
-  | 'INVITE_REVOKED'
-  | 'INVITE_REGENERATED'
-  | 'LINK_ROTATED'
-  | 'PARTICIPANT_SUSPENDED'
-  | 'MEMBER_APPROVED'
-  | 'MEMBER_REMOVED'
-  | 'MEMBER_WITHDRAWN'
-  | 'MATCH_TRIGGERED'
-  | 'MATCH_RESET_APPROVED'
-  | 'BREAK_GLASS_ASSIGNMENT_VIEW'
-  | 'PLATFORM_CONFIG_UPDATED'
-  | 'ANNOUNCEMENT_POSTED'
-  | 'REMINDER_SENT';
-
-export interface PlatformAuditLog {
-  id: string;
-  groupId: string; // '' for platform-wide logs
-  action: AuditActionType;
-  actorUid: string;
-  actorEmail: string;
-  actorRole: PlatformRole;
-  targetType: 'user' | 'group' | 'grant' | 'invitation' | 'member' | 'assignment' | 'config';
-  targetId: string;
-  targetLabel: string;
-  reason: string;
-  createdAt: Date;
-}
-
 export interface PlatformConfig {
   id: 'global';
   maxGroupsPerOrganiser: number;

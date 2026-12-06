@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
-import confetti from 'canvas-confetti';
+import { fireConfetti } from '../../utils/confetti';
 import { Heart, Lock, Send, Sparkles } from 'lucide-react';
 import {
   DeliveryAcknowledgmentRecord,
@@ -81,7 +81,7 @@ export const ThankYouCardView: React.FC<ThankYouCardViewProps> = ({
       });
       setExistingCard(saved);
       playChimeSound();
-      confetti({
+      void fireConfetti({
         particleCount: 100,
         spread: 85,
         origin: { y: 0.55 },

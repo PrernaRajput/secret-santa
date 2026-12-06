@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import confetti from 'canvas-confetti';
+import { fireConfetti } from '../../utils/confetti';
 import {
   CheckCircle2,
   Compass,
@@ -123,6 +123,15 @@ export const HiddenElfHuntView: React.FC<HiddenElfHuntViewProps> = ({
   const [wigglingSpot, setWigglingSpot] = useState<ElfHidingSpotId | null>(null);
   const [statusFeedback, setStatusFeedback] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const wiggleTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (wiggleTimerRef.current !== null) {
+        window.clearTimeout(wiggleTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleInspectSpot = async (spotId: ElfHidingSpotId) => {
     if (catching || discovery || loading) return;
@@ -133,8 +142,12 @@ export const HiddenElfHuntView: React.FC<HiddenElfHuntViewProps> = ({
       setWigglingSpot(spotId);
       setCheckedSpots((prev) => (prev.includes(spotId) ? prev : [...prev, spotId]));
       setStatusFeedback(DECOY_MESSAGES[spotId]);
-      window.setTimeout(() => {
+      if (wiggleTimerRef.current !== null) {
+        window.clearTimeout(wiggleTimerRef.current);
+      }
+      wiggleTimerRef.current = window.setTimeout(() => {
         setWigglingSpot((curr) => (curr === spotId ? null : curr));
+        wiggleTimerRef.current = null;
       }, 450);
       return;
     }
@@ -145,7 +158,7 @@ export const HiddenElfHuntView: React.FC<HiddenElfHuntViewProps> = ({
       await onCatchElf();
       playMagicSparkleSound();
       playChimeSound();
-      confetti({
+      void fireConfetti({
         particleCount: 80,
         spread: 75,
         origin: { y: 0.55 },

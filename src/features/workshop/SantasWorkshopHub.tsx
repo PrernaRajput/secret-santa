@@ -8,7 +8,8 @@ import React, {
   useState,
 } from "react";
 import {AnimatePresence, motion} from "motion/react";
-import confetti from "canvas-confetti";
+import {fireConfetti} from "../../utils/confetti";
+import {FeatureErrorBoundary} from "../../components/common/ErrorBoundary";
 import {
   ArrowLeft,
   CalendarDays,
@@ -107,19 +108,27 @@ import {
   HiddenElfHuntView,
   PeekingElfWidget,
 } from "./HiddenElfCompanion";
-import {
-  GingerbreadCookiePreview,
-  GingerbreadStudioView,
-} from "./GingerbreadStudioView";
+const GingerbreadStudioView = lazy(() =>
+  import("./GingerbreadStudioView").then((module) => ({
+    default: module.GingerbreadStudioView,
+  })),
+);
+const GingerbreadCookiePreview = lazy(() =>
+  import("./GingerbreadStudioView").then((module) => ({
+    default: module.GingerbreadCookiePreview,
+  })),
+);
 const GiftDislikesView = lazy(() =>
   import("./GiftDislikesView").then((module) => ({
     default: module.GiftDislikesView,
   })),
 );
-import {
-  CollectibleOrnamentOption,
-  InteractiveSnowGlobe,
-} from "./InteractiveSnowGlobe";
+const InteractiveSnowGlobe = lazy(() =>
+  import("./InteractiveSnowGlobe").then((module) => ({
+    default: module.InteractiveSnowGlobe,
+  })),
+);
+import type {CollectibleOrnamentOption} from "./InteractiveSnowGlobe";
 
 interface SantasWorkshopHubProps {
   theme: ThemeId;
@@ -172,7 +181,7 @@ interface WorkshopTile {
   elfSpotId?: ElfHidingSpotId;
 }
 
-export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = ({
+export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = React.memo(({
   theme,
   event,
   participant,
@@ -387,7 +396,7 @@ export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = ({
         if (options?.openModal !== false) {
           playMagicSparkleSound();
           playChimeSound();
-          confetti({
+          void fireConfetti({
             particleCount: 75,
             spread: 75,
             origin: {y: 0.55},
@@ -825,6 +834,7 @@ export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = ({
           src={workshopHeroImg}
           alt="Santa's Workshop featuring the magical mailbox, delivery sleigh, Advent calendar, and snow globe"
           referrerPolicy='no-referrer'
+          decoding='async'
           className='w-full h-full object-cover object-center'
         />
         <div className='absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/45 to-slate-950/20' />
@@ -868,7 +878,9 @@ export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = ({
               title='Edit your baked gingerbread cookie'
               className='flex items-center gap-2 rounded-2xl bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/25 px-2.5 py-1.5 cursor-pointer transition-colors'
             >
-              <GingerbreadCookiePreview design={savedCookie} size={42} />
+              <Suspense fallback={null}>
+                <GingerbreadCookiePreview design={savedCookie} size={42} />
+              </Suspense>
               <span className='text-[11px] font-bold text-amber-100 pr-1'>
                 My Cookie
               </span>
@@ -990,6 +1002,8 @@ export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = ({
                               aria-hidden='true'
                               width={32}
                               height={32}
+                              loading='lazy'
+                              decoding='async'
                               className='object-contain'
                             />
                           ) : (
@@ -1052,15 +1066,20 @@ export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = ({
                 )}
               </div>
 
-              <Suspense
-                fallback={
-                  <div role='status' className='p-5 text-center'>
-                    Loading festive activity…
-                  </div>
-                }
+              <FeatureErrorBoundary
+                featureName='Workshop Activity'
+                onReset={() => setActiveFeature("overview")}
               >
-                {renderActiveFeature()}
-              </Suspense>
+                <Suspense
+                  fallback={
+                    <div role='status' className='p-5 text-center'>
+                      Loading festive activity…
+                    </div>
+                  }
+                >
+                  {renderActiveFeature()}
+                </Suspense>
+              </FeatureErrorBoundary>
             </motion.div>
           )}
         </AnimatePresence>
@@ -1092,4 +1111,6 @@ export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = ({
       />
     </section>
   );
-};
+});
+
+SantasWorkshopHub.displayName = "SantasWorkshopHub";

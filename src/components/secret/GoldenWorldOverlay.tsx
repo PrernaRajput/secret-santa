@@ -1,9 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import confetti from 'canvas-confetti';
 import { Clock, X } from 'lucide-react';
 import { AvatarGraphic } from '../avatars/AvatarGraphic';
 import { playGoldenSecretFanfare, playPopSound } from '../../utils/sound';
+import { fireConfetti } from '../../utils/confetti';
+import {
+  beginActiveInteraction,
+  endActiveInteraction,
+  getAnimationQualityState,
+  registerCanvasEngine,
+} from '../../utils/performanceQuality';
 
 interface GoldenWorldOverlayProps {
   active: boolean;
@@ -302,7 +308,7 @@ const BottomCandyTrim: React.FC = () => (
  * reveals Santa's compromised message, and crowns the participant's avatar with
  * the permanent Golden Detective Crown.
  */
-export const GoldenWorldOverlay: React.FC<GoldenWorldOverlayProps> = ({
+export const GoldenWorldOverlay: React.FC<GoldenWorldOverlayProps> = React.memo(({
   active,
   participantName,
   participantAvatarId,
@@ -325,22 +331,22 @@ export const GoldenWorldOverlay: React.FC<GoldenWorldOverlayProps> = ({
 
     if (!reducedMotion) {
       const goldPalette = ['#fef08a', '#facc15', '#f59e0b', '#d97706', '#ffffff'];
-      confetti({
-        particleCount: 85,
+      fireConfetti({
+        particleCount: 80,
         spread: 85,
         origin: { y: 0.45 },
         colors: goldPalette,
       });
       const secondWave = window.setTimeout(() => {
-        confetti({
-          particleCount: 55,
+        fireConfetti({
+          particleCount: 50,
           angle: 60,
           spread: 60,
           origin: { x: 0.1, y: 0.6 },
           colors: goldPalette,
         });
-        confetti({
-          particleCount: 55,
+        fireConfetti({
+          particleCount: 50,
           angle: 120,
           spread: 60,
           origin: { x: 0.9, y: 0.6 },
@@ -400,16 +406,33 @@ export const GoldenWorldOverlay: React.FC<GoldenWorldOverlayProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const quality = getAnimationQualityState();
+    const reducedMotion = quality.reducedMotion;
 
     let rafId = 0;
     let width = window.innerWidth;
     let height = window.innerHeight;
 
+    // Pre-render one offscreen golden glow sprite instead of allocating ~86 gradients per frame
+    const spriteSize = 32;
+    const glowSprite = document.createElement('canvas');
+    glowSprite.width = spriteSize;
+    glowSprite.height = spriteSize;
+    const spriteCtx = glowSprite.getContext('2d');
+    if (spriteCtx) {
+      const half = spriteSize / 2;
+      const grad = spriteCtx.createRadialGradient(half, half, 0, half, half, half);
+      grad.addColorStop(0, '#fef9c3');
+      grad.addColorStop(0.55, '#facc15');
+      grad.addColorStop(1, 'rgba(217, 119, 6, 0)');
+      spriteCtx.fillStyle = grad;
+      spriteCtx.fillRect(0, 0, spriteSize, spriteSize);
+    }
+
     const resize = () => {
       width = window.innerWidth;
       height = window.innerHeight;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       canvas.width = Math.floor(width * dpr);
       canvas.height = Math.floor(height * dpr);
       canvas.style.width = `${width}px`;
@@ -419,11 +442,13 @@ export const GoldenWorldOverlay: React.FC<GoldenWorldOverlayProps> = ({
     resize();
     window.addEventListener('resize', resize);
 
-    const count = Math.min(115, Math.max(55, Math.floor(width / 13)));
+    const maxByQuality =
+      quality.resolved === 'high' ? 75 : quality.resolved === 'balanced' ? 44 : 20;
+    const count = Math.min(maxByQuality, Math.max(18, Math.floor(width / 20)));
     const flakes: GoldFlake[] = Array.from({ length: count }, (_, idx) => ({
       x: Math.random() * width,
       y: Math.random() * height,
-      r: 1.4 + Math.random() * 3.2,
+      r: 1.4 + Math.random() * 3.0,
       speedY: 0.45 + Math.random() * 1.1,
       driftX: (Math.random() - 0.5) * 0.5,
       phase: Math.random() * Math.PI * 2,
@@ -433,6 +458,10 @@ export const GoldenWorldOverlay: React.FC<GoldenWorldOverlayProps> = ({
 
     let frame = 0;
     const render = () => {
+      if (document.hidden) {
+        rafId = 0;
+        return;
+      }
       frame += 0.025;
       ctx.clearRect(0, 0, width, height);
 
@@ -449,10 +478,10 @@ export const GoldenWorldOverlay: React.FC<GoldenWorldOverlayProps> = ({
         }
 
         const twinkle = 0.65 + 0.35 * Math.sin(frame * 2.2 + f.phase);
-        ctx.save();
         ctx.globalAlpha = f.opacity * twinkle;
 
         if (f.sparkle) {
+          ctx.save();
           ctx.translate(f.x, f.y);
           ctx.fillStyle = '#fff9d6';
           const s = f.r * 2.15;
@@ -467,30 +496,53 @@ export const GoldenWorldOverlay: React.FC<GoldenWorldOverlayProps> = ({
           ctx.lineTo(-s * 0.24, -s * 0.24);
           ctx.closePath();
           ctx.fill();
+          ctx.restore();
         } else {
-          const grad = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r * 2.2);
-          grad.addColorStop(0, '#fef9c3');
-          grad.addColorStop(0.55, '#facc15');
-          grad.addColorStop(1, 'rgba(217, 119, 6, 0)');
-          ctx.fillStyle = grad;
-          ctx.beginPath();
-          ctx.arc(f.x, f.y, f.r * 2.2, 0, Math.PI * 2);
-          ctx.fill();
+          const radius = f.r * 2.2;
+          ctx.drawImage(glowSprite, f.x - radius, f.y - radius, radius * 2, radius * 2);
         }
-
-        ctx.restore();
       }
+      ctx.globalAlpha = 1;
 
       if (!reducedMotion) {
         rafId = window.requestAnimationFrame(render);
       }
     };
 
+    beginActiveInteraction('golden-world');
+    let stopped = false;
+    const stopCanvas = () => {
+      if (stopped) return;
+      stopped = true;
+      window.cancelAnimationFrame(rafId);
+      rafId = 0;
+      flakes.length = 0;
+      canvas.width = 0;
+      canvas.height = 0;
+      glowSprite.width = 0;
+      glowSprite.height = 0;
+    };
+    const unregisterCanvas = registerCanvasEngine('golden-world', stopCanvas);
+
+    const handleVisibility = () => {
+      if (stopped) return;
+      if (document.hidden) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      } else if (!reducedMotion && rafId === 0) {
+        rafId = window.requestAnimationFrame(render);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
     render();
 
     return () => {
-      window.cancelAnimationFrame(rafId);
+      unregisterCanvas();
+      endActiveInteraction('golden-world');
       window.removeEventListener('resize', resize);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      stopCanvas();
     };
   }, [active]);
 
@@ -523,13 +575,13 @@ export const GoldenWorldOverlay: React.FC<GoldenWorldOverlayProps> = ({
           {/* Left Illustrated Golden Christmas Village, Signpost & Gifts Wing */}
           <div
             aria-hidden="true"
-            className="fixed inset-y-0 left-0 w-[min(26vh,36vw)] pointer-events-none bg-[url('/assets/aistudio/image_212cc854.png')] bg-no-repeat bg-left bg-[length:auto_100%] [mask-image:linear-gradient(to_right,black_0%,black_78%,transparent_100%)]"
+            className="fixed inset-y-0 left-0 w-[min(26vh,36vw)] pointer-events-none bg-[url('/assets/aistudio/golden_world_wings.webp')] bg-no-repeat bg-left bg-[length:auto_100%] [mask-image:linear-gradient(to_right,black_0%,black_78%,transparent_100%)]"
           />
 
           {/* Right Illustrated Golden Castle, Lantern Tree, Reindeer & Gifts Wing */}
           <div
             aria-hidden="true"
-            className="fixed inset-y-0 right-0 w-[min(26vh,36vw)] pointer-events-none bg-[url('/assets/aistudio/image_212cc854.png')] bg-no-repeat bg-right bg-[length:auto_100%] [mask-image:linear-gradient(to_left,black_0%,black_78%,transparent_100%)]"
+            className="fixed inset-y-0 right-0 w-[min(26vh,36vw)] pointer-events-none bg-[url('/assets/aistudio/golden_world_wings.webp')] bg-no-repeat bg-right bg-[length:auto_100%] [mask-image:linear-gradient(to_left,black_0%,black_78%,transparent_100%)]"
           />
 
           {/* Luminous Golden Snowdrift Floor Glow */}
@@ -865,4 +917,6 @@ export const GoldenWorldOverlay: React.FC<GoldenWorldOverlayProps> = ({
       )}
     </AnimatePresence>
   );
-};
+});
+
+GoldenWorldOverlay.displayName = 'GoldenWorldOverlay';

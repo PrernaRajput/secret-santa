@@ -9,7 +9,6 @@ import {
   CopyPlus,
   ExternalLink,
   Gamepad2,
-  History,
   LifeBuoy,
   Link2,
   Lock,
@@ -32,7 +31,6 @@ import {
   GroupManagementGrant,
   GroupMembership,
   GroupPermission,
-  PlatformAuditLog,
   PlatformConfig,
   PlatformUser,
   SantaGroup,
@@ -48,7 +46,6 @@ import {
   fetchMyGrantForGroup,
   generateGroupPersonalInvitation,
   listGroupAnnouncements,
-  listGroupAuditLogs,
   listGroupInvitations,
   listGroupJoinRequests,
   listGroupMembers,
@@ -90,8 +87,7 @@ type OrganiserSection =
   | 'matching'
   | 'schedule'
   | 'announcements'
-  | 'games'
-  | 'logs';
+  | 'games';
 
 function toDatetimeLocal(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -126,7 +122,6 @@ export const OrganiserDashboard: React.FC<OrganiserDashboardProps> = ({
   const [recoveryRequests, setRecoveryRequests] = useState<SessionRecoveryRequestRecord[]>([]);
   const [joinRequests, setJoinRequests] = useState<GroupJoinRequest[]>([]);
   const [announcements, setAnnouncements] = useState<GroupAnnouncement[]>([]);
-  const [auditLogs, setAuditLogs] = useState<PlatformAuditLog[]>([]);
   const [deliveryOverview, setDeliveryOverview] = useState<{
     totalMembers: number;
     profilesComplete: number;
@@ -206,14 +201,13 @@ export const OrganiserDashboard: React.FC<OrganiserDashboardProps> = ({
     setEditGiftExchangeAt(toDatetimeLocal(selectedGroup.giftExchangeAt));
 
     try {
-      const [gGrant, mList, invList, recList, jrList, annList, logList, overview] = await Promise.all([
+      const [gGrant, mList, invList, recList, jrList, annList, overview] = await Promise.all([
         fetchMyGrantForGroup(selectedGroup.id, actor.id, actor.email),
         listGroupMembers(selectedGroup.id).catch(() => []),
         listGroupInvitations(selectedGroup.id).catch(() => []),
         listGroupRecoveryRequests(selectedGroup.id).catch(() => []),
         listGroupJoinRequests(selectedGroup.id).catch(() => []),
         listGroupAnnouncements(selectedGroup.id).catch(() => []),
-        listGroupAuditLogs(selectedGroup.id).catch(() => []),
         fetchGroupAggregateDeliveryOverview(selectedGroup.id).catch(() => null),
       ]);
       setGrant(gGrant);
@@ -222,7 +216,6 @@ export const OrganiserDashboard: React.FC<OrganiserDashboardProps> = ({
       setRecoveryRequests(recList);
       setJoinRequests(jrList);
       setAnnouncements(annList);
-      setAuditLogs(logList);
       setDeliveryOverview(overview);
     } catch {
       // keep existing state
@@ -506,7 +499,6 @@ export const OrganiserDashboard: React.FC<OrganiserDashboardProps> = ({
     { id: 'schedule', label: 'Reveal Schedule', icon: Calendar, requiresGroup: true },
     { id: 'announcements', label: 'Announcements', icon: Megaphone, requiresGroup: true },
     { id: 'games', label: 'Games', icon: Gamepad2, requiresGroup: true },
-    { id: 'logs', label: 'Activity Logs', icon: History, requiresGroup: true },
   ];
 
   return (
@@ -1658,37 +1650,6 @@ export const OrganiserDashboard: React.FC<OrganiserDashboardProps> = ({
               Fairness Guard: Gingerbread Showdown vote counts and Santa Stars are automatically tallied by the platform and cannot be manually altered.
             </div>
           </div>
-        </div>
-      )}
-
-      {/* SECTION: GROUP ACTIVITY LOGS */}
-      {section === 'logs' && selectedGroup && (
-        <div className="space-y-3">
-          <h4 className="font-bold text-sm text-slate-900">
-            Group Activity Logs ({auditLogs.length})
-          </h4>
-          {auditLogs.length === 0 ? (
-            <p className="text-sm text-slate-500">No logged activity yet for this group.</p>
-          ) : (
-            <div className="divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white overflow-hidden">
-              {auditLogs.map((log) => (
-                <div key={log.id} className="px-4 py-3 text-xs flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <div className="font-bold text-slate-900">
-                      {log.action.replace(/_/g, ' ')} · {log.targetLabel}
-                    </div>
-                    <div className="text-slate-600 mt-0.5">{log.reason}</div>
-                    <div className="text-[11px] text-slate-400 mt-0.5">
-                      By {log.actorEmail} ({log.actorRole})
-                    </div>
-                  </div>
-                  <span className="text-[11px] text-slate-500 font-mono-tabular whitespace-nowrap">
-                    {log.createdAt.toLocaleString()}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
         </div>
       )}
     </div>

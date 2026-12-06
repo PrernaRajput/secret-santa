@@ -22,7 +22,6 @@ import {
 } from './firebase';
 import {
   ALL_GROUP_PERMISSIONS,
-  AuditActionType,
   BreakGlassAssignmentRow,
   GiftExchangeMode,
   GroupAnnouncement,
@@ -36,7 +35,6 @@ import {
   GroupVisibility,
   PairingExclusion,
   ParticipantGroupSummary,
-  PlatformAuditLog,
   PlatformConfig,
   PlatformRole,
   PlatformUser,
@@ -265,22 +263,6 @@ function mapMembership(id: string, d: Record<string, unknown>): GroupMembership 
   };
 }
 
-function mapAuditLog(id: string, d: Record<string, unknown>): PlatformAuditLog {
-  return {
-    id,
-    groupId: String(d.groupId || ''),
-    action: (d.action as AuditActionType) || 'GROUP_UPDATED',
-    actorUid: String(d.actorUid || ''),
-    actorEmail: String(d.actorEmail || ''),
-    actorRole: (d.actorRole as PlatformRole) || 'ADMIN',
-    targetType: (d.targetType as PlatformAuditLog['targetType']) || 'group',
-    targetId: String(d.targetId || ''),
-    targetLabel: String(d.targetLabel || ''),
-    reason: String(d.reason || ''),
-    createdAt: toDateSafe(d.createdAt, new Date()),
-  };
-}
-
 function serializeGamesConfigForFirestore(g: GroupGamesConfig) {
   return {
     mailboxEnabled: Boolean(g.mailboxEnabled),
@@ -381,38 +363,6 @@ function buildSyncedEventPayload(params: {
     base.createdAt = serverTimestamp();
   }
   return base;
-}
-
-async function appendAuditLogs(params: {
-  groupId: string;
-  action: AuditActionType;
-  actor: Pick<PlatformUser, 'id' | 'email' | 'role'>;
-  targetType: PlatformAuditLog['targetType'];
-  targetId: string;
-  targetLabel: string;
-  reason?: string;
-  writeGroupLog?: boolean;
-}) {
-  const logId = `log_${Date.now()}_${generateSecureTokenHex(4)}`;
-  const payload = {
-    groupId: params.groupId,
-    action: params.action,
-    actorUid: params.actor.id,
-    actorEmail: params.actor.email.slice(0, 160),
-    actorRole: params.actor.role,
-    targetType: params.targetType,
-    targetId: params.targetId.slice(0, 128),
-    targetLabel: params.targetLabel.slice(0, 160),
-    reason: (params.reason || '').slice(0, 360),
-    createdAt: serverTimestamp(),
-  };
-
-  const batch = writeBatch(db);
-  batch.set(doc(db, 'platformAuditLogs', logId), payload);
-  if (params.writeGroupLog && params.groupId) {
-    batch.set(doc(db, 'groups', params.groupId, 'auditLogs', logId), payload);
-  }
-  await batch.commit();
 }
 
 /**
@@ -603,21 +553,6 @@ export async function promoteUserToOrganiser(params: {
 
   try {
     await batch.commit();
-    await appendAuditLogs({
-      groupId: '',
-      action: 'USER_PROMOTED_ORGANISER',
-      actor: params.actor,
-      targetType: 'user',
-      targetId: params.targetUser.id,
-      targetLabel: `${params.targetUser.displayName} (${params.targetUser.email})`,
-      reason:
-        params.reason?.trim() ||
-        `Promoted to Head Elf Organiser${
-          params.initialGroupIds.length > 0
-            ? ` with access to ${params.initialGroupIds.length} group(s)`
-            : ''
-        }.`,
-    });
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `users/${params.targetUser.id}`);
   }
@@ -751,21 +686,6 @@ export async function registerOrPromoteUserByEmail(params: {
 
   try {
     await batch.commit();
-    await appendAuditLogs({
-      groupId: '',
-      action: params.role === 'ORGANISER' ? 'USER_PROMOTED_ORGANISER' : 'GROUP_UPDATED',
-      actor: params.actor,
-      targetType: 'user',
-      targetId: emailHash,
-      targetLabel: `${cleanName} (${normalizedEmail})`,
-      reason:
-        params.reason?.trim() ||
-        `Pre-registered ${normalizedEmail} as ${params.role}${
-          params.role === 'ORGANISER' && params.initialGroupIds.length > 0
-            ? ` with access to ${params.initialGroupIds.length} group(s)`
-            : ''
-        }.`,
-    });
     return {
       id: emailHash,
       email: normalizedEmail,
@@ -835,15 +755,6 @@ export async function setUserPlatformRole(params: {
       role: 'ADMIN',
       status: 'ACTIVE',
       updatedAt: serverTimestamp(),
-    });
-    await appendAuditLogs({
-      groupId: '',
-      action: 'USER_PROMOTED_ORGANISER',
-      actor: params.actor,
-      targetType: 'user',
-      targetId: params.targetUser.id,
-      targetLabel: `${params.targetUser.displayName} (${params.targetUser.email})`,
-      reason: `Elevated ${params.targetUser.email} to Supreme Santa Admin.`,
     });
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `users/${params.targetUser.id}`);
@@ -919,15 +830,6 @@ export async function revokeOrganiserRole(params: {
 
   try {
     await batch.commit();
-    await appendAuditLogs({
-      groupId: '',
-      action: 'USER_REVOKED_ORGANISER',
-      actor: params.actor,
-      targetType: 'user',
-      targetId: params.targetUser.id,
-      targetLabel: `${params.targetUser.displayName} (${params.targetUser.email})`,
-      reason: params.reason?.trim() || 'Revoked Head Elf Organiser role and management grants.',
-    });
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `users/${params.targetUser.id}`);
   }
@@ -953,17 +855,6 @@ export async function setUserAccountStatus(params: {
     await updateDoc(doc(db, 'users', params.targetUser.id), {
       status: params.status,
       updatedAt: serverTimestamp(),
-    });
-    await appendAuditLogs({
-      groupId: '',
-      action: params.status === 'SUSPENDED' ? 'USER_SUSPENDED' : 'USER_REACTIVATED',
-      actor: params.actor,
-      targetType: 'user',
-      targetId: params.targetUser.id,
-      targetLabel: `${params.targetUser.displayName} (${params.targetUser.email})`,
-      reason:
-        params.reason?.trim() ||
-        (params.status === 'SUSPENDED' ? 'Account suspended by Admin.' : 'Account reactivated by Admin.'),
     });
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `users/${params.targetUser.id}`);
@@ -1023,7 +914,6 @@ export async function createSantaGroup(
   };
 
   const gamesSerialized = serializeGamesConfigForFirestore(input.gamesConfig);
-  const logId = `log_${Date.now()}_${generateSecureTokenHex(4)}`;
 
   const batch = writeBatch(db);
 
@@ -1106,22 +996,6 @@ export async function createSantaGroup(
       isCreate: true,
     })
   );
-
-  // 5. Immutable group & platform creation audit logs
-  const auditEntry = {
-    groupId,
-    action: 'GROUP_CREATED' as AuditActionType,
-    actorUid: actor.id,
-    actorEmail: actor.email.slice(0, 160),
-    actorRole: actor.role,
-    targetType: 'group' as const,
-    targetId: groupId,
-    targetLabel: input.name.trim().slice(0, 160),
-    reason: `Created ${input.visibility} group (${input.theme} theme).`,
-    createdAt: serverTimestamp(),
-  };
-  batch.set(doc(db, 'groups', groupId, 'auditLogs', logId), auditEntry);
-  batch.set(doc(db, 'platformAuditLogs', logId), auditEntry);
 
   try {
     await batch.commit();
@@ -1346,26 +1220,6 @@ export async function updateSantaGroup(
 
   try {
     await batch.commit();
-    const action: AuditActionType =
-      nextStatus === 'COMPLETED_ARCHIVED'
-        ? 'GROUP_ARCHIVED'
-        : nextStatus !== group.status
-          ? 'GROUP_LIFECYCLE_CHANGED'
-          : 'GROUP_UPDATED';
-    await appendAuditLogs({
-      groupId: group.id,
-      action,
-      actor,
-      targetType: 'group',
-      targetId: group.id,
-      targetLabel: nextName,
-      reason:
-        reason.trim() ||
-        (nextStatus !== group.status
-          ? `Group status changed from ${group.status} to ${nextStatus}.`
-          : 'Updated group settings and schedule.'),
-      writeGroupLog: true,
-    });
     const updatedSnap = await getDoc(doc(db, 'groups', group.id));
     return mapSantaGroup(group.id, (updatedSnap.data() || {}) as Record<string, unknown>);
   } catch (err) {
@@ -1403,16 +1257,6 @@ export async function duplicateSantaGroup(
     initialStatus: 'DRAFT',
   });
 
-  await appendAuditLogs({
-    groupId: created.id,
-    action: 'GROUP_DUPLICATED',
-    actor,
-    targetType: 'group',
-    targetId: created.id,
-    targetLabel: created.name,
-    reason: `Duplicated settings from "${source.name}" (no private assignments or participants copied).`,
-    writeGroupLog: true,
-  });
   return created;
 }
 
@@ -1436,15 +1280,6 @@ export async function deleteSantaGroupAdmin(
     } catch {
       // ignore if missing
     }
-    await appendAuditLogs({
-      groupId: '',
-      action: 'GROUP_DELETED',
-      actor,
-      targetType: 'group',
-      targetId: group.id,
-      targetLabel: group.name,
-      reason: reason.trim() || 'Permanently deleted group by Supreme Santa Admin.',
-    });
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, `groups/${group.id}`);
   }
@@ -1521,16 +1356,6 @@ export async function transferGroupOwnership(params: {
 
   try {
     await batch.commit();
-    await appendAuditLogs({
-      groupId: params.group.id,
-      action: 'OWNERSHIP_TRANSFERRED',
-      actor: params.actor,
-      targetType: 'group',
-      targetId: params.group.id,
-      targetLabel: `${params.group.name} → ${params.newOwner.displayName}`,
-      reason: params.reason?.trim() || `Transferred group ownership to ${params.newOwner.email}.`,
-      writeGroupLog: true,
-    });
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `groups/${params.group.id}`);
   }
@@ -1595,18 +1420,6 @@ export async function grantOrUpdateGroupManager(params: {
 
   try {
     await batch.commit();
-    await appendAuditLogs({
-      groupId: params.group.id,
-      action: existing.exists() ? 'GRANT_UPDATED' : 'GRANT_ADDED',
-      actor: params.actor,
-      targetType: 'grant',
-      targetId: `${params.group.id}:${params.targetUser.id}`,
-      targetLabel: `${params.targetUser.displayName} @ ${params.group.name}`,
-      reason:
-        params.reason?.trim() ||
-        `Granted ${cleanPerms.length} group management permissions.`,
-      writeGroupLog: true,
-    });
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, `groups/${params.group.id}/managementGrants/${params.targetUser.id}`);
   }
@@ -1640,16 +1453,6 @@ export async function revokeGroupManager(params: {
 
   try {
     await batch.commit();
-    await appendAuditLogs({
-      groupId: params.group.id,
-      action: 'GRANT_REVOKED',
-      actor: params.actor,
-      targetType: 'grant',
-      targetId: `${params.group.id}:${params.targetUserId}`,
-      targetLabel: `${params.targetLabel} @ ${params.group.name}`,
-      reason: params.reason?.trim() || 'Revoked group management access (participant membership preserved).',
-      writeGroupLog: true,
-    });
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `groups/${params.group.id}/managementGrants/${params.targetUserId}`);
   }
@@ -1818,16 +1621,6 @@ export async function regenerateGroupInviteCode(
   });
   try {
     await batch.commit();
-    await appendAuditLogs({
-      groupId: group.id,
-      action: 'INVITE_REGENERATED',
-      actor,
-      targetType: 'invitation',
-      targetId: group.id,
-      targetLabel: group.name,
-      reason: 'Regenerated group invitation link code (old group link invalidated).',
-      writeGroupLog: true,
-    });
     return {
       inviteCode: nextCode,
       inviteUrl: buildGroupInviteUrl(window.location.origin, group.slug, nextCode),
@@ -1875,16 +1668,6 @@ export async function generateGroupPersonalInvitation(params: {
 
   try {
     await batch.commit();
-    await appendAuditLogs({
-      groupId: params.group.id,
-      action: 'INVITE_CREATED',
-      actor: params.actor,
-      targetType: 'invitation',
-      targetId: tokenHash.slice(0, 16),
-      targetLabel: cleanLabel,
-      reason: `Issued reusable personal invitation link for ${cleanLabel}.`,
-      writeGroupLog: true,
-    });
     return {
       rawToken,
       tokenHash,
@@ -1944,16 +1727,6 @@ export async function revokeGroupInvitation(
   });
   try {
     await batch.commit();
-    await appendAuditLogs({
-      groupId,
-      action: 'INVITE_REVOKED',
-      actor,
-      targetType: 'invitation',
-      targetId: tokenHash.slice(0, 16),
-      targetLabel: label,
-      reason: 'Revoked personal invitation link.',
-      writeGroupLog: true,
-    });
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `groups/${groupId}/invitations/${tokenHash}`);
   }
@@ -2095,18 +1868,6 @@ export async function rotateGroupParticipantInvitation(params: {
 
   try {
     await batch.commit();
-    await appendAuditLogs({
-      groupId: params.group.id,
-      action: 'LINK_ROTATED',
-      actor: params.actor,
-      targetType: 'invitation',
-      targetId: tokenHash.slice(0, 16),
-      targetLabel: cleanLabel,
-      reason:
-        params.reasonNote?.trim() ||
-        'Rotated personal invitation link and revoked previous token.',
-      writeGroupLog: true,
-    });
     return {
       rawToken,
       tokenHash,
@@ -2238,16 +1999,6 @@ export async function removeGroupMemberPreMatch(
   batch.delete(doc(db, 'participants', member.participantKey));
   try {
     await batch.commit();
-    await appendAuditLogs({
-      groupId: group.id,
-      action: 'MEMBER_REMOVED',
-      actor,
-      targetType: 'member',
-      targetId: member.participantKey.slice(0, 16),
-      targetLabel: member.displayName,
-      reason: reason.trim() || 'Removed participant before matching.',
-      writeGroupLog: true,
-    });
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, `groups/${group.id}/members/${member.id}`);
   }
@@ -2350,16 +2101,6 @@ export async function reviewGroupJoinRequest(params: {
       label: params.request.requesterName,
     });
     inviteUrl = inv.inviteUrl;
-    await appendAuditLogs({
-      groupId: params.group.id,
-      action: 'MEMBER_APPROVED',
-      actor: params.actor,
-      targetType: 'member',
-      targetId: params.request.id,
-      targetLabel: params.request.requesterName,
-      reason: 'Approved discoverable group join request and issued personal invite link.',
-      writeGroupLog: true,
-    });
   }
   return { inviteUrl };
 }
@@ -2382,16 +2123,6 @@ export async function postGroupAnnouncement(params: {
       authorName: params.actor.displayName.slice(0, 100),
       authorRole: params.actor.role,
       createdAt: serverTimestamp(),
-    });
-    await appendAuditLogs({
-      groupId: params.groupId,
-      action: params.kind === 'reminder' ? 'REMINDER_SENT' : 'ANNOUNCEMENT_POSTED',
-      actor: params.actor,
-      targetType: 'group',
-      targetId: annId,
-      targetLabel: params.title.trim().slice(0, 120),
-      reason: params.kind === 'reminder' ? 'Sent group reminder.' : 'Posted group announcement.',
-      writeGroupLog: true,
     });
     return {
       id: annId,
@@ -2582,16 +2313,6 @@ export async function runGroupMatchingWithExclusions(
 
   try {
     await batch.commit();
-    await appendAuditLogs({
-      groupId: group.id,
-      action: 'MATCH_TRIGGERED',
-      actor,
-      targetType: 'group',
-      targetId: group.id,
-      targetLabel: group.name,
-      reason: `Matched ${profiles.length} participants with ${group.pairingExclusions.length} exclusion rule(s).`,
-      writeGroupLog: true,
-    });
     return { matchedCount: profiles.length };
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, `matches/${group.id}`);
@@ -2599,10 +2320,9 @@ export async function runGroupMatchingWithExclusions(
 }
 
 /**
- * BREAK-GLASS AUDITED EMERGENCY ACCESS (Admin-Only).
+ * BREAK-GLASS EMERGENCY ACCESS (Admin-Only).
  * Routine Admin screens NEVER expose private Secret Santa mappings.
- * Requires an explicit non-empty justification reason and writes an immutable
- * BREAK_GLASS_ASSIGNMENT_VIEW audit entry BEFORE reading /matches for that group.
+ * Requires an explicit non-empty support justification before reading /matches for that group.
  */
 export async function breakGlassInspectAssignments(params: {
   actor: PlatformUser;
@@ -2614,22 +2334,10 @@ export async function breakGlassInspectAssignments(params: {
   }
   const cleanReason = params.reason.trim();
   if (cleanReason.length < 10) {
-    throw new Error('Please provide a clear support reason (at least 10 characters) for audit logging.');
+    throw new Error('Please provide a clear support reason (at least 10 characters).');
   }
 
-  // 1. Write mandatory immutable audit entry FIRST
-  await appendAuditLogs({
-    groupId: params.group.id,
-    action: 'BREAK_GLASS_ASSIGNMENT_VIEW',
-    actor: params.actor,
-    targetType: 'assignment',
-    targetId: params.group.id,
-    targetLabel: params.group.name,
-    reason: cleanReason,
-    writeGroupLog: true,
-  });
-
-  // 2. Fetch matches & participants for this group only
+  // Fetch matches & participants for this group only
   try {
     const [matchesSnap, partsSnap] = await Promise.all([
       getDocs(query(collection(db, 'matches'), where('eventId', '==', params.group.id))),
@@ -2706,41 +2414,8 @@ export async function savePlatformConfig(
       updatedBy: actor.email.slice(0, 160),
       updatedAt: serverTimestamp(),
     });
-    await appendAuditLogs({
-      groupId: '',
-      action: 'PLATFORM_CONFIG_UPDATED',
-      actor,
-      targetType: 'config',
-      targetId: 'global',
-      targetLabel: 'Platform Configuration',
-      reason: 'Updated global Secret Santa platform defaults and limits.',
-    });
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, 'platformConfig/global');
-  }
-}
-
-export async function listPlatformAuditLogs(): Promise<PlatformAuditLog[]> {
-  try {
-    const snap = await getDocs(collection(db, 'platformAuditLogs'));
-    return snap.docs
-      .map((d) => mapAuditLog(d.id, d.data() as Record<string, unknown>))
-      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-      .slice(0, 150);
-  } catch (err) {
-    handleFirestoreError(err, OperationType.LIST, 'platformAuditLogs');
-  }
-}
-
-export async function listGroupAuditLogs(groupId: string): Promise<PlatformAuditLog[]> {
-  try {
-    const snap = await getDocs(collection(db, 'groups', groupId, 'auditLogs'));
-    return snap.docs
-      .map((d) => mapAuditLog(d.id, d.data() as Record<string, unknown>))
-      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-      .slice(0, 100);
-  } catch (err) {
-    handleFirestoreError(err, OperationType.LIST, `groups/${groupId}/auditLogs`);
   }
 }
 

@@ -88,7 +88,28 @@ html:has([data-contained-scroll="true"]) body {
 
 .snowflake-particle {
   animation: snowfall-drift linear infinite;
-  will-change: transform, opacity;
+}
+
+/* Lightweight CSS snowfall for Interactive Snow Globe (replaces 34 Framer Motion JS loops) */
+@keyframes globe-snowfall {
+  0% {
+    transform: translate3d(0, -10px, 0);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.92;
+  }
+  88% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(var(--flake-drift, 14px), 330px, 0);
+    opacity: 0;
+  }
+}
+
+.globe-flake {
+  animation: globe-snowfall linear infinite;
 }
 
 /* Gentle galloping motion for Desi Santa loader */
@@ -230,6 +251,44 @@ html[data-page-hidden] *, html[data-page-hidden] *::before, html[data-page-hidde
   animation-play-state: paused !important;
 }
 
+/* Pause decorative background loops when user is idle or interacting with a canvas/game */
+html[data-anim-idle] .snowflake-particle,
+html[data-anim-idle] .globe-flake,
+html[data-anim-idle] .globe-ornament-float,
+html[data-anim-idle] .animate-sparkle,
+html[data-anim-idle] .candy-cane-bar,
+html[data-anim-priority] .snowflake-particle,
+html[data-anim-priority] .animate-sparkle {
+  animation-play-state: paused !important;
+}
+
+@keyframes globe-ornament-bob {
+  0%, 100% {
+    transform: translate(-50%, -50%) translateY(0);
+  }
+  50% {
+    transform: translate(-50%, -50%) translateY(-4px);
+  }
+}
+
+.globe-ornament-float {
+  animation: globe-ornament-bob 2.6s ease-in-out infinite;
+}
+
+/* Low Animation Quality mode: reduce expensive GPU blur passes and decorative idle animations. */
+html[data-anim-quality="low"] .backdrop-blur-xl,
+html[data-anim-quality="low"] .backdrop-blur-lg,
+html[data-anim-quality="low"] .backdrop-blur-md {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html[data-anim-quality="low"] .animate-gallop,
+html[data-anim-quality="low"] .animate-sparkle,
+html[data-anim-quality="low"] .candy-cane-bar,
+html[data-anim-quality="low"] .globe-ornament-float {
+  animation: none !important;
+}
+
 /* A single finite crown entrance; portraits have no idle animation. */
 .avatar-crown { transform-origin: 60px 24px; animation: avatar-crown-arrive 550ms ease-out both; }
 @keyframes avatar-crown-arrive {
@@ -271,7 +330,9 @@ html[data-page-hidden] *, html[data-page-hidden] *::before, html[data-page-hidde
 }
 .avatar-grid-scroll::-webkit-scrollbar { width: 8px; }
 .avatar-grid-scroll::-webkit-scrollbar-thumb { background: #c084fc99; border-radius: 999px; border: 2px solid transparent; background-clip: padding-box; }
-.avatar-option { display: block; position: relative; border: 2px solid #fffc; border-radius: 26%; cursor: pointer; box-shadow: 0 5px 8px #6a2b7730; min-width: 0; background: #eddcf8; margin-bottom: 16px; touch-action: manipulation; }
+.avatar-option { display: block; position: relative; border: 2px solid #fffc; border-radius: 26%; cursor: pointer; box-shadow: 0 5px 8px #6a2b7730; min-width: 0; background: #eddcf8; margin-bottom: 16px; touch-action: manipulation; content-visibility: auto; contain-intrinsic-size: 96px 112px; transition: transform 140ms ease-out; }
+.avatar-option:hover { transform: scale(1.04); }
+.avatar-option:active { transform: scale(0.97); }
 .avatar-option-selected { border-color: #ff4dab; box-shadow: 0 0 0 2px white, 0 0 0 4px #ff82c0, 0 0 20px #ed49a6aa; }
 .avatar-option-name { position: absolute; left: -4px; right: -4px; top: calc(100% + 5px); font-size: 10px; line-height: 12px; font-weight: 650; color: #5b3468; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .avatar-option-check { position: absolute; bottom: -5px; right: -5px; width: 32px; height: 32px; display: grid; place-items: center; border: 3px solid white; border-radius: 50%; color: white; background: linear-gradient(#ff73b3,#ec185e); box-shadow: 0 2px 7px #a61b6c66; }

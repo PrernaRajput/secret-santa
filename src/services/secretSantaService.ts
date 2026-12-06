@@ -47,6 +47,13 @@ import {
 } from '../utils/crypto';
 import { extractShareableDislikes } from '../utils/workshopLogic';
 import { buildPersonalInviteUrl } from '../utils/rbacLogic';
+import {
+  cachedQuery,
+  invalidateCacheKey,
+  invalidateCachePrefix,
+  STALE_FIVE_MIN_MS,
+  STALE_ONE_MIN_MS,
+} from '../utils/queryCache';
 
 function toDateSafe(val: unknown, fallback: Date): Date {
   if (val instanceof Timestamp) return val.toDate();
@@ -182,13 +189,20 @@ function mapEventDoc(id: string, data: Record<string, unknown>): SecretSantaEven
 
 export async function fetchEvent(eventId = DEFAULT_EVENT_ID): Promise<SecretSantaEvent | null> {
   const path = `events/${eventId}`;
-  try {
-    const snap = await getDoc(doc(db, 'events', eventId));
-    if (!snap.exists()) return null;
-    return mapEventDoc(snap.id, snap.data() as Record<string, unknown>);
-  } catch (err) {
-    handleFirestoreError(err, OperationType.GET, path);
-  }
+  return cachedQuery(
+    `ss:event:${eventId}`,
+    STALE_FIVE_MIN_MS,
+    async () => {
+      try {
+        const snap = await getDoc(doc(db, 'events', eventId));
+        if (!snap.exists()) return null;
+        return mapEventDoc(snap.id, snap.data() as Record<string, unknown>);
+      } catch (err) {
+        handleFirestoreError(err, OperationType.GET, path);
+      }
+    },
+    { shouldCache: (val) => val !== null }
+  );
 }
 
 export function subscribeToEvent(
@@ -315,6 +329,7 @@ export async function saveAdminEventConfig(
         updatedAt: serverTimestamp(),
       });
     }
+    invalidateCacheKey(`ss:event:${eventId}`);
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, path);
   }
@@ -357,6 +372,7 @@ export async function generatePersonalInvitation(
     } catch {
       // Optional mirror when event is managed as a multi-group document
     }
+    invalidateCacheKey(`ss:invitations:${eventId}`);
     return {
       rawToken,
       tokenHash,
@@ -490,6 +506,10 @@ export async function rotatePersonalInvitation(params: {
       // Optional mirror sync failure should never block completed root rotation
     }
 
+    invalidateCacheKey(`ss:invitations:${targetEventId}`);
+    invalidateCacheKey(`ss:participant:${params.targetParticipant.id}`);
+    invalidateCacheKey(`ss:participants:${targetEventId}`);
+    invalidateCacheKey(`ss:recoveryAudit:${targetEventId}`);
     return {
       rawToken,
       tokenHash,
@@ -517,34 +537,36 @@ export async function issueRecoveryInvitation(params: {
 
 export async function listInvitations(eventId = DEFAULT_EVENT_ID): Promise<InvitationRecord[]> {
   const path = 'invitations';
-  try {
-    const q = query(collection(db, 'invitations'), where('eventId', '==', eventId));
-    const snap = await getDocs(q);
-    return snap.docs
-      .map((d) => {
-        const data = d.data();
-        return {
-          tokenHash: d.id,
-          eventId: String(data.eventId),
-          label: String(data.label || 'Guest'),
-          status: (data.status as InvitationRecord['status']) || 'pending',
-          reusable: data.reusable === undefined ? true : Boolean(data.reusable),
-          participantKey: String(data.participantKey || ''),
-          expiresAt: toDateSafe(data.expiresAt, new Date()),
-          createdAt: toDateSafe(data.createdAt, new Date()),
-          claimedAt: data.claimedAt ? toDateSafe(data.claimedAt, new Date()) : null,
-          lastUsedAt: data.lastUsedAt ? toDateSafe(data.lastUsedAt, new Date()) : null,
-          revokedAt: data.revokedAt ? toDateSafe(data.revokedAt, new Date()) : null,
-          createdBy: data.createdBy ? String(data.createdBy) : '',
-          rotatedFromHash: data.rotatedFromHash ? String(data.rotatedFromHash) : '',
-          isRecovery: Boolean(data.isRecovery),
-          recoveryParticipantKey: String(data.recoveryParticipantKey || ''),
-        };
-      })
-      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-  } catch (err) {
-    handleFirestoreError(err, OperationType.LIST, path);
-  }
+  return cachedQuery(`ss:invitations:${eventId}`, STALE_ONE_MIN_MS, async () => {
+    try {
+      const q = query(collection(db, 'invitations'), where('eventId', '==', eventId));
+      const snap = await getDocs(q);
+      return snap.docs
+        .map((d) => {
+          const data = d.data();
+          return {
+            tokenHash: d.id,
+            eventId: String(data.eventId),
+            label: String(data.label || 'Guest'),
+            status: (data.status as InvitationRecord['status']) || 'pending',
+            reusable: data.reusable === undefined ? true : Boolean(data.reusable),
+            participantKey: String(data.participantKey || ''),
+            expiresAt: toDateSafe(data.expiresAt, new Date()),
+            createdAt: toDateSafe(data.createdAt, new Date()),
+            claimedAt: data.claimedAt ? toDateSafe(data.claimedAt, new Date()) : null,
+            lastUsedAt: data.lastUsedAt ? toDateSafe(data.lastUsedAt, new Date()) : null,
+            revokedAt: data.revokedAt ? toDateSafe(data.revokedAt, new Date()) : null,
+            createdBy: data.createdBy ? String(data.createdBy) : '',
+            rotatedFromHash: data.rotatedFromHash ? String(data.rotatedFromHash) : '',
+            isRecovery: Boolean(data.isRecovery),
+            recoveryParticipantKey: String(data.recoveryParticipantKey || ''),
+          };
+        })
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    } catch (err) {
+      handleFirestoreError(err, OperationType.LIST, path);
+    }
+  });
 }
 
 export async function revokeInvitation(
@@ -573,6 +595,10 @@ export async function revokeInvitation(
         note: 'Organizer revoked invitation link.',
         createdAt: serverTimestamp(),
       });
+      invalidateCacheKey(`ss:invitations:${auditContext.eventId}`);
+      invalidateCacheKey(`ss:recoveryAudit:${auditContext.eventId}`);
+    } else {
+      invalidateCachePrefix('ss:invitations:');
     }
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, path);
@@ -695,7 +721,8 @@ export async function validateAndClaimInvitation(rawToken: string): Promise<{
       updatedAt: serverTimestamp(),
     }).catch(() => undefined);
 
-    const profile = await fetchParticipantProfile(txResult.participantKey);
+    // Always bypass cache during invitation claim so account suspension is enforced in real time
+    const profile = await fetchParticipantProfile(txResult.participantKey, true);
     if (profile?.isSuspended) {
       return {
         ok: false,
@@ -790,50 +817,62 @@ export async function saveParticipantProfile(
         updatedAt: serverTimestamp(),
       });
     }
+    invalidateCacheKey(`ss:participant:${participantKey}`);
+    invalidateCacheKey(`ss:participants:${payload.eventId}`);
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, path);
   }
 }
 
 export async function fetchParticipantProfile(
-  participantKey: string
+  participantKey: string,
+  bypassCache = false
 ): Promise<ParticipantProfile | null> {
   const path = `participants/${participantKey}`;
-  try {
-    const snap = await getDoc(doc(db, 'participants', participantKey));
-    if (!snap.exists()) return null;
-    const d = snap.data();
-    const hasJoined = Boolean(d.hasJoined);
-    return {
-      id: snap.id,
-      eventId: String(d.eventId),
-      invitationHash: String(d.invitationHash || ''),
-      name: String(d.name || ''),
-      address: {
-        line1: String(d.address?.line1 || ''),
-        line2: String(d.address?.line2 || ''),
-        landmark: String(d.address?.landmark || ''),
+  const load = async (): Promise<ParticipantProfile | null> => {
+    try {
+      const snap = await getDoc(doc(db, 'participants', participantKey));
+      if (!snap.exists()) return null;
+      const d = snap.data();
+      const hasJoined = Boolean(d.hasJoined);
+      return {
+        id: snap.id,
+        eventId: String(d.eventId),
+        invitationHash: String(d.invitationHash || ''),
+        name: String(d.name || ''),
+        address: {
+          line1: String(d.address?.line1 || ''),
+          line2: String(d.address?.line2 || ''),
+          landmark: String(d.address?.landmark || ''),
           deliveryInstructions: String(d.address?.deliveryInstructions || ''),
-        city: String(d.address?.city || ''),
-        state: String(d.address?.state || ''),
-        postalCode: String(d.address?.postalCode || ''),
-        phone: String(d.address?.phone || ''),
-      },
-      hobbies: Array.isArray(d.hobbies) ? d.hobbies.map(String) : [],
-      amazonWishlistUrl: String(d.amazonWishlistUrl || ''),
-      avatarId: String(d.avatarId || 'santa-hat-girl'),
-      genderPreference: (d.genderPreference as GenderCategory) || 'all',
-      selectedTheme: (d.selectedTheme as ThemeId) || 'santa',
-      hasJoined,
-      onboardingCompleted: Boolean(d.onboardingCompleted ?? hasJoined),
-      hasGoldenDetectiveCrown: Boolean(d.hasGoldenDetectiveCrown),
-      isSuspended: Boolean(d.isSuspended),
-      createdAt: d.createdAt ? toDateSafe(d.createdAt, new Date()) : null,
-      updatedAt: d.updatedAt ? toDateSafe(d.updatedAt, new Date()) : null,
-    };
-  } catch (err) {
-    handleFirestoreError(err, OperationType.GET, path);
+          city: String(d.address?.city || ''),
+          state: String(d.address?.state || ''),
+          postalCode: String(d.address?.postalCode || ''),
+          phone: String(d.address?.phone || ''),
+        },
+        hobbies: Array.isArray(d.hobbies) ? d.hobbies.map(String) : [],
+        amazonWishlistUrl: String(d.amazonWishlistUrl || ''),
+        avatarId: String(d.avatarId || 'santa-hat-girl'),
+        genderPreference: (d.genderPreference as GenderCategory) || 'all',
+        selectedTheme: (d.selectedTheme as ThemeId) || 'santa',
+        hasJoined,
+        onboardingCompleted: Boolean(d.onboardingCompleted ?? hasJoined),
+        hasGoldenDetectiveCrown: Boolean(d.hasGoldenDetectiveCrown),
+        isSuspended: Boolean(d.isSuspended),
+        createdAt: d.createdAt ? toDateSafe(d.createdAt, new Date()) : null,
+        updatedAt: d.updatedAt ? toDateSafe(d.updatedAt, new Date()) : null,
+      };
+    } catch (err) {
+      handleFirestoreError(err, OperationType.GET, path);
+    }
+  };
+  if (bypassCache) {
+    invalidateCacheKey(`ss:participant:${participantKey}`);
+    return load();
   }
+  return cachedQuery(`ss:participant:${participantKey}`, STALE_FIVE_MIN_MS, load, {
+    shouldCache: (val) => val !== null,
+  });
 }
 
 /**
@@ -847,6 +886,7 @@ export async function claimGoldenDetectiveCrown(participantKey: string): Promise
       hasGoldenDetectiveCrown: true,
       updatedAt: serverTimestamp(),
     });
+    invalidateCacheKey(`ss:participant:${participantKey}`);
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, path);
   }
@@ -878,6 +918,9 @@ export async function setParticipantSuspendedStatus(params: {
       createdAt: serverTimestamp(),
     });
     await batch.commit();
+    invalidateCacheKey(`ss:participant:${params.participantKey}`);
+    invalidateCacheKey(`ss:participants:${params.eventId}`);
+    invalidateCacheKey(`ss:recoveryAudit:${params.eventId}`);
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, path);
   }
@@ -885,49 +928,53 @@ export async function setParticipantSuspendedStatus(params: {
 
 export async function listParticipants(eventId = DEFAULT_EVENT_ID): Promise<ParticipantProfile[]> {
   const path = 'participants';
-  try {
-    const q = query(collection(db, 'participants'), where('eventId', '==', eventId));
-    const snap = await getDocs(q);
-    return snap.docs.map((docSnap) => {
-      const d = docSnap.data();
-      const hasJoined = Boolean(d.hasJoined);
-      return {
-        id: docSnap.id,
-        eventId: String(d.eventId),
-        invitationHash: String(d.invitationHash || ''),
-        name: String(d.name || ''),
-        address: {
-          line1: String(d.address?.line1 || ''),
-          line2: String(d.address?.line2 || ''),
-          landmark: String(d.address?.landmark || ''),
-          deliveryInstructions: String(d.address?.deliveryInstructions || ''),
-          city: String(d.address?.city || ''),
-          state: String(d.address?.state || ''),
-          postalCode: String(d.address?.postalCode || ''),
-          phone: String(d.address?.phone || ''),
-        },
-        hobbies: Array.isArray(d.hobbies) ? d.hobbies.map(String) : [],
-        amazonWishlistUrl: String(d.amazonWishlistUrl || ''),
-        avatarId: String(d.avatarId || 'santa-hat-girl'),
-        genderPreference: (d.genderPreference as GenderCategory) || 'all',
-        selectedTheme: (d.selectedTheme as ThemeId) || 'santa',
-        hasJoined,
-        onboardingCompleted: Boolean(d.onboardingCompleted ?? hasJoined),
-        hasGoldenDetectiveCrown: Boolean(d.hasGoldenDetectiveCrown),
-        isSuspended: Boolean(d.isSuspended),
-        createdAt: d.createdAt ? toDateSafe(d.createdAt, new Date()) : null,
-        updatedAt: d.updatedAt ? toDateSafe(d.updatedAt, new Date()) : null,
-      };
-    });
-  } catch (err) {
-    handleFirestoreError(err, OperationType.LIST, path);
-  }
+  return cachedQuery(`ss:participants:${eventId}`, STALE_ONE_MIN_MS, async () => {
+    try {
+      const q = query(collection(db, 'participants'), where('eventId', '==', eventId));
+      const snap = await getDocs(q);
+      return snap.docs.map((docSnap) => {
+        const d = docSnap.data();
+        const hasJoined = Boolean(d.hasJoined);
+        return {
+          id: docSnap.id,
+          eventId: String(d.eventId),
+          invitationHash: String(d.invitationHash || ''),
+          name: String(d.name || ''),
+          address: {
+            line1: String(d.address?.line1 || ''),
+            line2: String(d.address?.line2 || ''),
+            landmark: String(d.address?.landmark || ''),
+            deliveryInstructions: String(d.address?.deliveryInstructions || ''),
+            city: String(d.address?.city || ''),
+            state: String(d.address?.state || ''),
+            postalCode: String(d.address?.postalCode || ''),
+            phone: String(d.address?.phone || ''),
+          },
+          hobbies: Array.isArray(d.hobbies) ? d.hobbies.map(String) : [],
+          amazonWishlistUrl: String(d.amazonWishlistUrl || ''),
+          avatarId: String(d.avatarId || 'santa-hat-girl'),
+          genderPreference: (d.genderPreference as GenderCategory) || 'all',
+          selectedTheme: (d.selectedTheme as ThemeId) || 'santa',
+          hasJoined,
+          onboardingCompleted: Boolean(d.onboardingCompleted ?? hasJoined),
+          hasGoldenDetectiveCrown: Boolean(d.hasGoldenDetectiveCrown),
+          isSuspended: Boolean(d.isSuspended),
+          createdAt: d.createdAt ? toDateSafe(d.createdAt, new Date()) : null,
+          updatedAt: d.updatedAt ? toDateSafe(d.updatedAt, new Date()) : null,
+        };
+      });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.LIST, path);
+    }
+  });
 }
 
 export async function removeParticipant(participantKey: string): Promise<void> {
   const path = `participants/${participantKey}`;
   try {
     await deleteDoc(doc(db, 'participants', participantKey));
+    invalidateCacheKey(`ss:participant:${participantKey}`);
+    invalidateCachePrefix('ss:participants:');
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, path);
   }
@@ -1031,6 +1078,7 @@ export async function seedFestiveParticipants(eventId = DEFAULT_EVENT_ID): Promi
   }
   try {
     await batch.commit();
+    invalidateCacheKey(`ss:participants:${eventId}`);
     return sampleGuests.length;
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, 'participants');
@@ -1048,6 +1096,8 @@ export async function seedFestiveParticipants(eventId = DEFAULT_EVENT_ID): Promi
 export async function runCryptographicMatching(
   eventId = DEFAULT_EVENT_ID
 ): Promise<{ matchedCount: number }> {
+  invalidateCacheKey(`ss:participants:${eventId}`);
+  invalidateCacheKey(`ss:event:${eventId}`);
   const participants = (await listParticipants(eventId)).filter((p) => p.hasJoined);
   if (participants.length < 2) {
     throw new Error(
@@ -1177,6 +1227,8 @@ export async function runCryptographicMatching(
 
   try {
     await batch.commit();
+    invalidateCacheKey(`ss:event:${eventId}`);
+    invalidateCacheKey(`workshop:roster:${eventId}`);
     return { matchedCount: participants.length };
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, `matches/${eventId}`);
@@ -1222,6 +1274,9 @@ export async function resetMatchesForTesting(eventId = DEFAULT_EVENT_ID): Promis
       updatedAt: serverTimestamp(),
     });
     await finalBatch.commit();
+    invalidateCacheKey(`ss:event:${eventId}`);
+    invalidateCacheKey(`ss:acks:${eventId}`);
+    invalidateCacheKey(`workshop:roster:${eventId}`);
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, `matches/${eventId}`);
   }
@@ -1283,6 +1338,12 @@ export async function clearAllParticipantsAndMatches(
         updatedAt: serverTimestamp(),
       });
     }
+
+    invalidateCacheKey(`ss:event:${eventId}`);
+    invalidateCacheKey(`ss:participants:${eventId}`);
+    invalidateCacheKey(`ss:acks:${eventId}`);
+    invalidateCacheKey(`workshop:roster:${eventId}`);
+    invalidateCachePrefix('ss:participant:');
 
     return {
       deletedParticipants: participantsSnap.size,
@@ -1510,6 +1571,7 @@ export async function dismissRecoveryRequest(
       createdAt: serverTimestamp(),
     });
     await batch.commit();
+    invalidateCacheKey(`ss:recoveryAudit:${eventId}`);
     await updateDoc(doc(db, 'groups', eventId, 'recoveryRequests', requestId), {
       status: 'dismissed',
       resolvedBy: actorEmail.slice(0, 160),
@@ -1530,27 +1592,29 @@ export async function deleteRecoveryRequest(requestId: string): Promise<void> {
 export async function listDeliveryAcknowledgmentsAdmin(
   eventId = DEFAULT_EVENT_ID
 ): Promise<DeliveryAcknowledgmentRecord[]> {
-  try {
-    const q = query(collection(db, 'deliveryAcknowledgments'), where('eventId', '==', eventId));
-    const snap = await getDocs(q);
-    return snap.docs
-      .map((d) => {
-        const data = d.data();
-        return {
-          assignmentId: d.id,
-          eventId: String(data.eventId),
-          status: (data.status as DeliveryAckStatus) || 'pending',
-          acknowledgedAt: data.acknowledgedAt ? toDateSafe(data.acknowledgedAt, new Date()) : null,
-          problemSummary: String(data.problemSummary || ''),
-          adminCorrectionNote: String(data.adminCorrectionNote || ''),
-          correctedBy: String(data.correctedBy || ''),
-          updatedAt: toDateSafe(data.updatedAt, new Date()),
-        };
-      })
-      .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
-  } catch (err) {
-    handleFirestoreError(err, OperationType.LIST, 'deliveryAcknowledgments');
-  }
+  return cachedQuery(`ss:acks:${eventId}`, STALE_ONE_MIN_MS, async () => {
+    try {
+      const q = query(collection(db, 'deliveryAcknowledgments'), where('eventId', '==', eventId));
+      const snap = await getDocs(q);
+      return snap.docs
+        .map((d) => {
+          const data = d.data();
+          return {
+            assignmentId: d.id,
+            eventId: String(data.eventId),
+            status: (data.status as DeliveryAckStatus) || 'pending',
+            acknowledgedAt: data.acknowledgedAt ? toDateSafe(data.acknowledgedAt, new Date()) : null,
+            problemSummary: String(data.problemSummary || ''),
+            adminCorrectionNote: String(data.adminCorrectionNote || ''),
+            correctedBy: String(data.correctedBy || ''),
+            updatedAt: toDateSafe(data.updatedAt, new Date()),
+          };
+        })
+        .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+    } catch (err) {
+      handleFirestoreError(err, OperationType.LIST, 'deliveryAcknowledgments');
+    }
+  });
 }
 
 export async function adminCorrectDeliveryAcknowledgment(params: {
@@ -1582,6 +1646,8 @@ export async function adminCorrectDeliveryAcknowledgment(params: {
       createdAt: serverTimestamp(),
     });
     await batch.commit();
+    invalidateCacheKey(`ss:acks:${params.eventId}`);
+    invalidateCacheKey(`ss:recoveryAudit:${params.eventId}`);
   } catch (err) {
     handleFirestoreError(
       err,
@@ -1594,26 +1660,28 @@ export async function adminCorrectDeliveryAcknowledgment(params: {
 export async function listRecoveryAuditLogs(
   eventId = DEFAULT_EVENT_ID
 ): Promise<RecoveryAuditLogRecord[]> {
-  try {
-    const q = query(collection(db, 'recoveryAuditLogs'), where('eventId', '==', eventId));
-    const snap = await getDocs(q);
-    return snap.docs
-      .map((d) => {
-        const data = d.data();
-        return {
-          id: d.id,
-          eventId: String(data.eventId),
-          action: (data.action as RecoveryAuditLogRecord['action']) || 'recovery_issued',
-          actorEmail: String(data.actorEmail || ''),
-          targetLabel: String(data.targetLabel || ''),
-          note: String(data.note || ''),
-          createdAt: toDateSafe(data.createdAt, new Date()),
-        };
-      })
-      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-  } catch (err) {
-    handleFirestoreError(err, OperationType.LIST, 'recoveryAuditLogs');
-  }
+  return cachedQuery(`ss:recoveryAudit:${eventId}`, STALE_ONE_MIN_MS, async () => {
+    try {
+      const q = query(collection(db, 'recoveryAuditLogs'), where('eventId', '==', eventId));
+      const snap = await getDocs(q);
+      return snap.docs
+        .map((d) => {
+          const data = d.data();
+          return {
+            id: d.id,
+            eventId: String(data.eventId),
+            action: (data.action as RecoveryAuditLogRecord['action']) || 'recovery_issued',
+            actorEmail: String(data.actorEmail || ''),
+            targetLabel: String(data.targetLabel || ''),
+            note: String(data.note || ''),
+            createdAt: toDateSafe(data.createdAt, new Date()),
+          };
+        })
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    } catch (err) {
+      handleFirestoreError(err, OperationType.LIST, 'recoveryAuditLogs');
+    }
+  });
 }
 
 export async function checkIsAuthorizedAdmin(

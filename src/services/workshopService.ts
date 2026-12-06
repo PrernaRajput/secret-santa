@@ -58,6 +58,25 @@ import {
   validateSantaGuess,
 } from '../utils/workshopLogic';
 import { generateSecureTokenHex } from '../utils/crypto';
+import {
+  cachedQuery,
+  clearQueryCache,
+  invalidateCacheKey,
+  invalidateCachePrefix,
+  STALE_FIVE_MIN_MS,
+  STALE_TWO_MIN_MS,
+} from '../utils/queryCache';
+import { WORKSHOP_DATA_RESET_EVENT } from './adminTestingResetService';
+
+function uidScope(): string {
+  return auth.currentUser?.uid || 'anon';
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener(WORKSHOP_DATA_RESET_EVENT, () => {
+    clearQueryCache();
+  });
+}
 
 function toDateSafe(val: unknown, fallback = new Date()): Date {
   if (val instanceof Timestamp) return val.toDate();
@@ -103,67 +122,74 @@ export async function fetchServerClockAndElf(
   timezone: string,
   eventId: string
 ): Promise<ServerWorkshopClock> {
-  try {
-    const res = await fetch(
-      `/api/workshop/server-time?tz=${encodeURIComponent(timezone)}&eventId=${encodeURIComponent(eventId)}`
-    );
-    if (res.ok) {
-      const data = await res.json();
-      const rawIso = data.serverTimeIso || data.serverIso;
-      const serverNow = new Date(rawIso);
-      if (!Number.isNaN(serverNow.getTime())) {
-        const resolvedDateKey = String(data.dateKey || getEventLocalDateKey(serverNow, timezone));
-        const fallbackElf = getDailyElfChallenge(resolvedDateKey, eventId);
-        const rawElf = data.elfChallenge;
-        const normalizedElf = rawElf
-          ? {
-              challengeId: String(rawElf.challengeId || fallbackElf.challengeId),
-              spotId: (rawElf.spotId || fallbackElf.spotId) as ElfHidingSpotId,
-              spotLabel: String(rawElf.spotLabel || fallbackElf.spotLabel),
-              spotHint: String(rawElf.spotHint || fallbackElf.spotHint),
-              spotEmoji: String(rawElf.spotEmoji || fallbackElf.spotEmoji),
-              reward: rawElf.reward
-                ? {
-                    title: String(rawElf.reward.title || fallbackElf.reward.title),
-                    emoji: String(rawElf.reward.emoji || fallbackElf.reward.emoji),
-                    collectibleId: String(
-                      rawElf.reward.collectibleId || fallbackElf.reward.collectibleId
-                    ),
-                    joke: String(rawElf.reward.joke || fallbackElf.reward.joke),
-                  }
-                : {
-                    title: String(rawElf.rewardTitle || fallbackElf.reward.title),
-                    emoji: String(rawElf.rewardEmoji || fallbackElf.reward.emoji),
-                    collectibleId: String(
-                      rawElf.collectibleId || fallbackElf.reward.collectibleId
-                    ),
-                    joke: String(rawElf.rewardJoke || fallbackElf.reward.joke),
-                  },
-            }
-          : fallbackElf;
+  return cachedQuery(
+    `workshop:clock:${eventId}:${timezone}`,
+    STALE_TWO_MIN_MS,
+    async () => {
+      try {
+        const res = await fetch(
+          `/api/workshop/server-time?tz=${encodeURIComponent(timezone)}&eventId=${encodeURIComponent(eventId)}`
+        );
+        if (res.ok) {
+          const data = await res.json();
+          const rawIso = data.serverTimeIso || data.serverIso;
+          const serverNow = new Date(rawIso);
+          if (!Number.isNaN(serverNow.getTime())) {
+            const resolvedDateKey = String(data.dateKey || getEventLocalDateKey(serverNow, timezone));
+            const fallbackElf = getDailyElfChallenge(resolvedDateKey, eventId);
+            const rawElf = data.elfChallenge;
+            const normalizedElf = rawElf
+              ? {
+                  challengeId: String(rawElf.challengeId || fallbackElf.challengeId),
+                  spotId: (rawElf.spotId || fallbackElf.spotId) as ElfHidingSpotId,
+                  spotLabel: String(rawElf.spotLabel || fallbackElf.spotLabel),
+                  spotHint: String(rawElf.spotHint || fallbackElf.spotHint),
+                  spotEmoji: String(rawElf.spotEmoji || fallbackElf.spotEmoji),
+                  reward: rawElf.reward
+                    ? {
+                        title: String(rawElf.reward.title || fallbackElf.reward.title),
+                        emoji: String(rawElf.reward.emoji || fallbackElf.reward.emoji),
+                        collectibleId: String(
+                          rawElf.reward.collectibleId || fallbackElf.reward.collectibleId
+                        ),
+                        joke: String(rawElf.reward.joke || fallbackElf.reward.joke),
+                      }
+                    : {
+                        title: String(rawElf.rewardTitle || fallbackElf.reward.title),
+                        emoji: String(rawElf.rewardEmoji || fallbackElf.reward.emoji),
+                        collectibleId: String(
+                          rawElf.collectibleId || fallbackElf.reward.collectibleId
+                        ),
+                        joke: String(rawElf.rewardJoke || fallbackElf.reward.joke),
+                      },
+                }
+              : fallbackElf;
 
-        return {
-          serverNow,
-          dateKey: resolvedDateKey,
-          timezone: String(data.timezone || timezone),
-          elfChallenge: normalizedElf,
-          fromServer: true,
-        };
+            return {
+              serverNow,
+              dateKey: resolvedDateKey,
+              timezone: String(data.timezone || timezone),
+              elfChallenge: normalizedElf,
+              fromServer: true,
+            };
+          }
+        }
+      } catch {
+        // Fall back gracefully if offline or server unreachable
       }
-    }
-  } catch {
-    // Fall back gracefully if offline or server unreachable
-  }
 
-  const now = new Date();
-  const dateKey = getEventLocalDateKey(now, timezone);
-  return {
-    serverNow: now,
-    dateKey,
-    timezone,
-    elfChallenge: getDailyElfChallenge(dateKey, eventId),
-    fromServer: false,
-  };
+      const now = new Date();
+      const dateKey = getEventLocalDateKey(now, timezone);
+      return {
+        serverNow: now,
+        dateKey,
+        timezone,
+        elfChallenge: getDailyElfChallenge(dateKey, eventId),
+        fromServer: false,
+      };
+    },
+    { shouldCache: (val) => val.fromServer }
+  );
 }
 
 // ---------- Role-Separated Incoming Assignment & Roster ----------
@@ -217,19 +243,26 @@ export function subscribeToIncomingAssignment(
 }
 
 export async function fetchEventRoster(eventId: string): Promise<PublicRosterEntry[]> {
-  try {
-    const snap = await getDoc(doc(db, 'eventRosters', eventId));
-    if (!snap.exists()) return [];
-    const d = snap.data();
-    if (!Array.isArray(d.entries)) return [];
-    return d.entries.map((entry: Record<string, unknown>) => ({
-      publicId: String(entry.publicId || ''),
-      name: String(entry.name || ''),
-      avatarId: String(entry.avatarId || 'santa-hat-girl'),
-    }));
-  } catch {
-    return [];
-  }
+  return cachedQuery(
+    `workshop:roster:${eventId}`,
+    STALE_FIVE_MIN_MS,
+    async () => {
+      try {
+        const snap = await getDoc(doc(db, 'eventRosters', eventId));
+        if (!snap.exists()) return [];
+        const d = snap.data();
+        if (!Array.isArray(d.entries)) return [];
+        return d.entries.map((entry: Record<string, unknown>) => ({
+          publicId: String(entry.publicId || ''),
+          name: String(entry.name || ''),
+          avatarId: String(entry.avatarId || 'santa-hat-girl'),
+        }));
+      } catch {
+        return [];
+      }
+    },
+    { shouldCache: (entries) => entries.length > 0 }
+  );
 }
 
 // ---------- Feature 1: Anonymous Santa Mailbox ----------
@@ -521,21 +554,27 @@ export async function fetchMySantaGuesses(
     const local = sandboxRead<SantaGuessRecord | null>(`guesses_${participantKey}`, null);
     return local ? { ...local, updatedAt: new Date(local.updatedAt) } : null;
   }
-  try {
-    const snap = await getDoc(doc(db, 'santaGuesses', participantKey));
-    if (!snap.exists()) return null;
-    const d = snap.data();
-      return {
-        eventId: String(d.eventId || eventId),
-        participantKey,
-        guesses: Array.isArray(d.guesses) ? (d.guesses as SantaGuessItem[]) : [],
-        goldenEnvelopeOpened: Boolean(d.goldenEnvelopeOpened),
-        updatedAt: toDateSafe(d.updatedAt),
-      };
-    } catch {
-      return null;
+  return cachedQuery(
+    `workshop:guesses:${uidScope()}:${participantKey}`,
+    STALE_FIVE_MIN_MS,
+    async () => {
+      try {
+        const snap = await getDoc(doc(db, 'santaGuesses', participantKey));
+        if (!snap.exists()) return null;
+        const d = snap.data();
+        return {
+          eventId: String(d.eventId || eventId),
+          participantKey,
+          guesses: Array.isArray(d.guesses) ? (d.guesses as SantaGuessItem[]) : [],
+          goldenEnvelopeOpened: Boolean(d.goldenEnvelopeOpened),
+          updatedAt: toDateSafe(d.updatedAt),
+        };
+      } catch {
+        return null;
+      }
     }
-  }
+  );
+}
 
 export function readSandboxGoldenCrown(eventId: string, participantKey: string): boolean {
   return sandboxRead<boolean>(`golden_crown_${eventId}_${participantKey}`, false);
@@ -578,6 +617,7 @@ export async function openGoldenSecretEnvelope(params: {
       goldenEnvelopeOpened: true,
       updatedAt: serverTimestamp(),
     });
+    invalidateCacheKey(`workshop:guesses:${uidScope()}:${participantKey}`);
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `santaGuesses/${participantKey}`);
   }
@@ -644,6 +684,7 @@ export async function submitSantaGuess(params: {
         updatedAt: serverTimestamp(),
       });
     }
+    invalidateCacheKey(`workshop:guesses:${uidScope()}:${participantKey}`);
     return { ok: true, record: nextRecord, reaction: check.reaction };
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, `santaGuesses/${participantKey}`);
@@ -825,6 +866,14 @@ export async function updateDeliveryStage(params: {
         updatedAt: serverTimestamp(),
       });
     } else {
+      const existingData = snap.data();
+      if (
+        transition.idempotent &&
+        normalizeDeliveryStage(existingData.stage) === safeNext &&
+        String(existingData.sharedNote || '') === cleanNote
+      ) {
+        return { ok: true, record: nextRec };
+      }
       await updateDoc(ref, {
         stage: safeNext,
         history: nextHistory,
@@ -862,21 +911,27 @@ export async function fetchPrivateTracking(
     return saved ? { ...saved, updatedAt: new Date(saved.updatedAt) } : empty;
   }
   if (!/^[a-f0-9]{64}$/.test(participantKey)) return empty;
-  try {
-    const snap = await getDoc(doc(db, 'deliveryPrivateTracking', participantKey));
-    if (!snap.exists()) return empty;
-    const d = snap.data();
-    return {
-      eventId: String(d.eventId || eventId),
-      participantKey,
-      courierName: String(d.courierName || ''),
-      trackingCode: String(d.trackingCode || ''),
-      privateNote: String(d.privateNote || ''),
-      updatedAt: toDateSafe(d.updatedAt),
-    };
-  } catch {
-    return empty;
-  }
+  return cachedQuery(
+    `workshop:privtrack:${uidScope()}:${participantKey}`,
+    STALE_TWO_MIN_MS,
+    async () => {
+      try {
+        const snap = await getDoc(doc(db, 'deliveryPrivateTracking', participantKey));
+        if (!snap.exists()) return empty;
+        const d = snap.data();
+        return {
+          eventId: String(d.eventId || eventId),
+          participantKey,
+          courierName: String(d.courierName || ''),
+          trackingCode: String(d.trackingCode || ''),
+          privateNote: String(d.privateNote || ''),
+          updatedAt: toDateSafe(d.updatedAt),
+        };
+      } catch {
+        return empty;
+      }
+    }
+  );
 }
 
 export async function savePrivateTracking(
@@ -910,6 +965,7 @@ export async function savePrivateTracking(
         updatedAt: serverTimestamp(),
       });
     }
+    invalidateCacheKey(`workshop:privtrack:${uidScope()}:${record.participantKey}`);
     return { ok: true };
   } catch {
     return { ok: false, error: 'Could not save your private courier note right now.' };
@@ -1068,21 +1124,27 @@ export async function fetchThankYouCard(
     const saved = sandboxRead<ThankYouCardRecord | null>(`thankyou_${assignmentId}`, null);
     return saved ? { ...saved, createdAt: new Date(saved.createdAt) } : null;
   }
-  try {
-    const snap = await getDoc(doc(db, 'thankYouCards', assignmentId));
-    if (!snap.exists()) return null;
-    const d = snap.data();
-    return {
-      assignmentId: snap.id,
-      eventId: String(d.eventId),
-      templateId: (d.templateId as ThankYouTemplateId) || 'santa-heart',
-      message: String(d.message || ''),
-      reactions: Array.isArray(d.reactions) ? d.reactions.map(String) : [],
-      createdAt: toDateSafe(d.createdAt),
-    };
-  } catch {
-    return null;
-  }
+  return cachedQuery(
+    `workshop:thankyou:${uidScope()}:${assignmentId}`,
+    STALE_FIVE_MIN_MS,
+    async () => {
+      try {
+        const snap = await getDoc(doc(db, 'thankYouCards', assignmentId));
+        if (!snap.exists()) return null;
+        const d = snap.data();
+        return {
+          assignmentId: snap.id,
+          eventId: String(d.eventId),
+          templateId: (d.templateId as ThankYouTemplateId) || 'santa-heart',
+          message: String(d.message || ''),
+          reactions: Array.isArray(d.reactions) ? d.reactions.map(String) : [],
+          createdAt: toDateSafe(d.createdAt),
+        };
+      } catch {
+        return null;
+      }
+    }
+  );
 }
 
 export async function sendThankYouCard(params: {
@@ -1117,25 +1179,19 @@ export async function sendThankYouCard(params: {
     reactions: cleanReactions,
     createdAt: serverTimestamp(),
   });
+  invalidateCacheKey(`workshop:thankyou:${uidScope()}:${params.assignmentId}`);
   return record;
 }
 
 // ---------- Feature 4: Daily Advent Surprises ----------
 
-const pendingAdventReads = new Map<string, Promise<AdventUnlockRecord[]>>();
-
 export function fetchAdventUnlocks(participantKey: string, liveMode: boolean): Promise<AdventUnlockRecord[]> {
   if (!liveMode) return readAdventUnlocks(participantKey, false);
-  const key = `${auth.currentUser?.uid || 'anonymous'}:${participantKey}`;
-  const pending = pendingAdventReads.get(key);
-  if (pending) return pending;
-  // Share only concurrent requests. No retained private data or stale progress
-  // after mutations, resets, account changes, or subsequent screen visits.
-  const request = readAdventUnlocks(participantKey, true).finally(() => {
-    if (pendingAdventReads.get(key) === request) pendingAdventReads.delete(key);
-  });
-  pendingAdventReads.set(key, request);
-  return request;
+  return cachedQuery(
+    `workshop:advent:${uidScope()}:${participantKey}`,
+    STALE_FIVE_MIN_MS,
+    () => readAdventUnlocks(participantKey, true)
+  );
 }
 
 async function readAdventUnlocks(
@@ -1228,6 +1284,7 @@ export async function unlockAdventDoor(params: {
       collectibleEmoji: record.collectibleEmoji,
       unlockedAt: serverTimestamp(),
     });
+    invalidateCacheKey(`workshop:advent:${uidScope()}:${params.participantKey}`);
     return { ok: true, record };
   } catch (err) {
     return {
@@ -1252,27 +1309,33 @@ export async function fetchTodayWheelSpin(
     const saved = sandboxRead<DailyWheelSpinRecord | null>(`wheel_${spinId}`, null);
     return saved ? { ...saved, spunAt: new Date(saved.spunAt) } : null;
   }
-  try {
-    const snap = await getDoc(doc(db, 'dailyWheelSpins', spinId));
-    if (!snap.exists()) return null;
-    const d = snap.data();
-    return {
-      id: snap.id,
-      eventId: String(d.eventId),
-      participantKey: String(d.participantKey),
-      dateKey: String(d.dateKey),
-      prizeId: String(d.prizeId),
-      slotIndex: Number(d.slotIndex),
-      prizeLabel: String(d.prizeLabel),
-      prizeMessage: String(d.prizeMessage),
-      prizeEmoji: String(d.prizeEmoji || '🎡'),
-      collectibleId: String(d.collectibleId || ''),
-      collectibleName: String(d.collectibleName || ''),
-      spunAt: toDateSafe(d.spunAt),
-    };
-  } catch {
-    return null;
-  }
+  return cachedQuery(
+    `workshop:wheel:${uidScope()}:${participantKey}:${dateKey}`,
+    STALE_FIVE_MIN_MS,
+    async () => {
+      try {
+        const snap = await getDoc(doc(db, 'dailyWheelSpins', spinId));
+        if (!snap.exists()) return null;
+        const d = snap.data();
+        return {
+          id: snap.id,
+          eventId: String(d.eventId),
+          participantKey: String(d.participantKey),
+          dateKey: String(d.dateKey),
+          prizeId: String(d.prizeId),
+          slotIndex: Number(d.slotIndex),
+          prizeLabel: String(d.prizeLabel),
+          prizeMessage: String(d.prizeMessage),
+          prizeEmoji: String(d.prizeEmoji || '🎡'),
+          collectibleId: String(d.collectibleId || ''),
+          collectibleName: String(d.collectibleName || ''),
+          spunAt: toDateSafe(d.spunAt),
+        };
+      } catch {
+        return null;
+      }
+    }
+  );
 }
 
 export async function fetchRecentWheelSpins(
@@ -1366,6 +1429,7 @@ export async function spinSantasWheel(params: {
       collectibleName: record.collectibleName,
       spunAt: serverTimestamp(),
     });
+    invalidateCachePrefix(`workshop:wheel:${uidScope()}:${params.participantKey}:`);
     return { ok: true, record };
   } catch {
     return { ok: false, error: 'You already spun Santa’s Wheel today!' };
@@ -1382,25 +1446,31 @@ export async function fetchQuizResult(
     const saved = sandboxRead<NaughtyNiceQuizResult | null>(`quiz_${participantKey}`, null);
     return saved ? { ...saved, completedAt: new Date(saved.completedAt) } : null;
   }
-  try {
-    const snap = await getDoc(doc(db, 'quizResults', participantKey));
-    if (!snap.exists()) return null;
-    const d = snap.data();
-    return {
-      eventId: String(d.eventId),
-      participantKey,
-      quizVersion: String(d.quizVersion),
-      nicePercent: Number(d.nicePercent),
-      naughtyPercent: Number(d.naughtyPercent),
-      verdictTitle: String(d.verdictTitle),
-      verdictSubtitle: String(d.verdictSubtitle),
-      stampLabel: String(d.stampLabel),
-      answers: Array.isArray(d.answers) ? d.answers.map(Number) : [],
-      completedAt: toDateSafe(d.completedAt),
-    };
-  } catch {
-    return null;
-  }
+  return cachedQuery(
+    `workshop:quiz:${uidScope()}:${participantKey}`,
+    STALE_FIVE_MIN_MS,
+    async () => {
+      try {
+        const snap = await getDoc(doc(db, 'quizResults', participantKey));
+        if (!snap.exists()) return null;
+        const d = snap.data();
+        return {
+          eventId: String(d.eventId),
+          participantKey,
+          quizVersion: String(d.quizVersion),
+          nicePercent: Number(d.nicePercent),
+          naughtyPercent: Number(d.naughtyPercent),
+          verdictTitle: String(d.verdictTitle),
+          verdictSubtitle: String(d.verdictSubtitle),
+          stampLabel: String(d.stampLabel),
+          answers: Array.isArray(d.answers) ? d.answers.map(Number) : [],
+          completedAt: toDateSafe(d.completedAt),
+        };
+      } catch {
+        return null;
+      }
+    }
+  );
 }
 
 export async function saveQuizResult(
@@ -1431,6 +1501,7 @@ export async function saveQuizResult(
       completedAt: serverTimestamp(),
     });
   }
+  invalidateCacheKey(`workshop:quiz:${uidScope()}:${result.participantKey}`);
   return full;
 }
 
@@ -1446,25 +1517,31 @@ export async function fetchTodayElfDiscovery(
     const saved = sandboxRead<ElfDiscoveryRecord | null>(`elf_${discoveryId}`, null);
     return saved ? { ...saved, discoveredAt: new Date(saved.discoveredAt) } : null;
   }
-  try {
-    const snap = await getDoc(doc(db, 'elfDiscoveries', discoveryId));
-    if (!snap.exists()) return null;
-    const d = snap.data();
-    return {
-      id: snap.id,
-      eventId: String(d.eventId),
-      participantKey: String(d.participantKey),
-      dateKey: String(d.dateKey),
-      challengeId: String(d.challengeId),
-      spotId: d.spotId as ElfHidingSpotId,
-      rewardTitle: String(d.rewardTitle),
-      rewardEmoji: String(d.rewardEmoji || '🧝'),
-      collectibleId: String(d.collectibleId || ''),
-      discoveredAt: toDateSafe(d.discoveredAt),
-    };
-  } catch {
-    return null;
-  }
+  return cachedQuery(
+    `workshop:elf:${uidScope()}:${discoveryId}`,
+    STALE_FIVE_MIN_MS,
+    async () => {
+      try {
+        const snap = await getDoc(doc(db, 'elfDiscoveries', discoveryId));
+        if (!snap.exists()) return null;
+        const d = snap.data();
+        return {
+          id: snap.id,
+          eventId: String(d.eventId),
+          participantKey: String(d.participantKey),
+          dateKey: String(d.dateKey),
+          challengeId: String(d.challengeId),
+          spotId: d.spotId as ElfHidingSpotId,
+          rewardTitle: String(d.rewardTitle),
+          rewardEmoji: String(d.rewardEmoji || '🧝'),
+          collectibleId: String(d.collectibleId || ''),
+          discoveredAt: toDateSafe(d.discoveredAt),
+        };
+      } catch {
+        return null;
+      }
+    }
+  );
 }
 
 export async function recordElfDiscovery(params: {
@@ -1520,9 +1597,11 @@ export async function recordElfDiscovery(params: {
       collectibleId: safeCollectibleId,
       discoveredAt: serverTimestamp(),
     });
+    invalidateCacheKey(`workshop:elf:${uidScope()}:${discoveryId}`);
     return record;
   } catch (err) {
     // Handle concurrent creation across tabs cleanly
+    invalidateCacheKey(`workshop:elf:${uidScope()}:${discoveryId}`);
     const raceExisting = await fetchTodayElfDiscovery(params.participantKey, params.dateKey, true);
     if (raceExisting) {
       return raceExisting;
@@ -1544,17 +1623,23 @@ export async function fetchGingerbreadDesign(
     if (!saved) return null;
     return rehydrateGingerbreadDesign(saved, eventId, participantKey);
   }
-  try {
-    const snap = await getDoc(doc(db, 'gingerbreadDesigns', participantKey));
-    if (!snap.exists()) return null;
-    const d = snap.data();
-    return {
-      ...rehydrateGingerbreadDesign(d, eventId, participantKey),
-      updatedAt: toDateSafe(d.updatedAt),
-    };
-  } catch {
-    return null;
-  }
+  return cachedQuery(
+    `workshop:gingerbread:${uidScope()}:${participantKey}`,
+    STALE_FIVE_MIN_MS,
+    async () => {
+      try {
+        const snap = await getDoc(doc(db, 'gingerbreadDesigns', participantKey));
+        if (!snap.exists()) return null;
+        const d = snap.data();
+        return {
+          ...rehydrateGingerbreadDesign(d, eventId, participantKey),
+          updatedAt: toDateSafe(d.updatedAt),
+        };
+      } catch {
+        return null;
+      }
+    }
+  );
 }
 
 export async function saveGingerbreadDesign(
@@ -1580,6 +1665,7 @@ export async function saveGingerbreadDesign(
       updatedAt: serverTimestamp(),
     });
   }
+  invalidateCacheKey(`workshop:gingerbread:${uidScope()}:${design.participantKey}`);
   return full;
 }
 
@@ -1611,35 +1697,42 @@ export async function fetchGiftPreferences(
     };
   }
 
-  try {
-    const snap = await getDoc(doc(db, 'giftPreferences', participantKey));
-    if (!snap.exists()) return { record: empty };
-    const d = snap.data();
-    return {
-      record: {
-        eventId: String(d.eventId || eventId),
-        participantKey,
-        dislikedCategories: Array.isArray(d.dislikedCategories)
-          ? d.dislikedCategories.map(String)
-          : [],
-        dietaryRestrictions: Array.isArray(d.dietaryRestrictions)
-          ? d.dietaryRestrictions.map(String)
-          : [],
-        dislikedColors: Array.isArray(d.dislikedColors) ? d.dislikedColors.map(String) : [],
-        alreadyOwned: Array.isArray(d.alreadyOwned) ? d.alreadyOwned.map(String) : [],
-        nonFoodNotes: String(d.nonFoodNotes || ''),
-        generalNotes: String(d.generalNotes || ''),
-        shareWithSanta: d.shareWithSanta === undefined ? true : Boolean(d.shareWithSanta),
-        shareDietaryWithSanta: Boolean(d.shareDietaryWithSanta),
-        updatedAt: toDateSafe(d.updatedAt),
-      },
-    };
-  } catch {
-    return {
-      record: empty,
-      loadError: 'Could not load previously saved guardrails. Check your connection before saving.',
-    };
-  }
+  return cachedQuery(
+    `workshop:prefs:${uidScope()}:${participantKey}`,
+    STALE_FIVE_MIN_MS,
+    async () => {
+      try {
+        const snap = await getDoc(doc(db, 'giftPreferences', participantKey));
+        if (!snap.exists()) return { record: empty };
+        const d = snap.data();
+        return {
+          record: {
+            eventId: String(d.eventId || eventId),
+            participantKey,
+            dislikedCategories: Array.isArray(d.dislikedCategories)
+              ? d.dislikedCategories.map(String)
+              : [],
+            dietaryRestrictions: Array.isArray(d.dietaryRestrictions)
+              ? d.dietaryRestrictions.map(String)
+              : [],
+            dislikedColors: Array.isArray(d.dislikedColors) ? d.dislikedColors.map(String) : [],
+            alreadyOwned: Array.isArray(d.alreadyOwned) ? d.alreadyOwned.map(String) : [],
+            nonFoodNotes: String(d.nonFoodNotes || ''),
+            generalNotes: String(d.generalNotes || ''),
+            shareWithSanta: d.shareWithSanta === undefined ? true : Boolean(d.shareWithSanta),
+            shareDietaryWithSanta: Boolean(d.shareDietaryWithSanta),
+            updatedAt: toDateSafe(d.updatedAt),
+          },
+        };
+      } catch {
+        return {
+          record: empty,
+          loadError: 'Could not load previously saved guardrails. Check your connection before saving.',
+        };
+      }
+    },
+    { shouldCache: (res) => !res.loadError }
+  );
 }
 
 export async function saveGiftPreferences(
@@ -1757,6 +1850,7 @@ export async function saveGiftPreferences(
       }
     }
 
+    invalidateCacheKey(`workshop:prefs:${uidScope()}:${prefs.participantKey}`);
     return { ok: true, record: full };
   } catch (err) {
     return {
@@ -1786,21 +1880,27 @@ export async function fetchSnowGlobeConfig(
     const saved = sandboxRead<SnowGlobeConfigRecord | null>(`globe_${participantKey}`, null);
     return saved ? { ...saved, updatedAt: new Date(saved.updatedAt) } : empty;
   }
-  try {
-    const snap = await getDoc(doc(db, 'snowGlobeDecorations', participantKey));
-    if (!snap.exists()) return empty;
-    const d = snap.data();
-    return {
-      eventId: String(d.eventId || eventId),
-      participantKey,
-      decorations: Array.isArray(d.decorations)
-        ? (d.decorations as SnowGlobePlacedOrnament[])
-        : [],
-      updatedAt: toDateSafe(d.updatedAt),
-    };
-  } catch {
-    return empty;
-  }
+  return cachedQuery(
+    `workshop:globe:${uidScope()}:${participantKey}`,
+    STALE_FIVE_MIN_MS,
+    async () => {
+      try {
+        const snap = await getDoc(doc(db, 'snowGlobeDecorations', participantKey));
+        if (!snap.exists()) return empty;
+        const d = snap.data();
+        return {
+          eventId: String(d.eventId || eventId),
+          participantKey,
+          decorations: Array.isArray(d.decorations)
+            ? (d.decorations as SnowGlobePlacedOrnament[])
+            : [],
+          updatedAt: toDateSafe(d.updatedAt),
+        };
+      } catch {
+        return empty;
+      }
+    }
+  );
 }
 
 export async function saveSnowGlobeConfig(
@@ -1839,6 +1939,7 @@ export async function saveSnowGlobeConfig(
       updatedAt: serverTimestamp(),
     });
   }
+  invalidateCacheKey(`workshop:globe:${uidScope()}:${participantKey}`);
   return record;
 }
 

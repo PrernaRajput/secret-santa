@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import confetti from 'canvas-confetti';
+import { fireConfetti } from '../../utils/confetti';
 import {
   Check,
   Copy,
@@ -25,6 +25,7 @@ import { AvatarGraphic } from '../../components/avatars/AvatarGraphic';
 import { formatFullAddress, wishlistUrlSchema } from '../../utils/addressParser';
 import { getGiftIdeasForHobbies } from '../../data/hobbies';
 import { playPopSound, playRevealSound } from '../../utils/sound';
+import { beginActiveInteraction, endActiveInteraction } from '../../utils/performanceQuality';
 
 interface ScratchRevealCardProps {
   theme: ThemeId;
@@ -43,7 +44,7 @@ interface ScratchRevealCardProps {
   onOpenDelivery?: () => void;
 }
 
-export const ScratchRevealCard: React.FC<ScratchRevealCardProps> = ({
+export const ScratchRevealCard: React.FC<ScratchRevealCardProps> = React.memo(({
   theme,
   mode,
   personName,
@@ -66,6 +67,7 @@ export const ScratchRevealCard: React.FC<ScratchRevealCardProps> = ({
   const lastPointRef = useRef<{ x: number; y: number } | null>(null);
   const lastEvalTimeRef = useRef(0);
   const revealTimersRef = useRef<number[]>([]);
+  const copyTimerRef = useRef<number | undefined>(undefined);
   const revealedRef = useRef(alreadyRevealed);
 
   const [stage, setStage] = useState<'scratch' | 'shaking-box' | 'revealed'>(
@@ -101,8 +103,16 @@ export const ScratchRevealCard: React.FC<ScratchRevealCardProps> = ({
 
   useEffect(() => {
     return () => {
+      endActiveInteraction('scratch-card');
       revealTimersRef.current.forEach((id) => window.clearTimeout(id));
       revealTimersRef.current = [];
+      if (copyTimerRef.current !== undefined) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      if (canvasRef.current) {
+        canvasRef.current.width = 0;
+        canvasRef.current.height = 0;
+      }
     };
   }, []);
 
@@ -116,22 +126,22 @@ export const ScratchRevealCard: React.FC<ScratchRevealCardProps> = ({
     const t1 = window.setTimeout(() => {
       setStage('revealed');
       playRevealSound(theme);
-      confetti({
-        particleCount: 110,
+      fireConfetti({
+        particleCount: 95,
         spread: 85,
         origin: { y: 0.55 },
         colors: cfg.confettiColors,
       });
       const t2 = window.setTimeout(() => {
-        confetti({
-          particleCount: 65,
+        fireConfetti({
+          particleCount: 55,
           angle: 60,
           spread: 55,
           origin: { x: 0.1, y: 0.65 },
           colors: cfg.confettiColors,
         });
-        confetti({
-          particleCount: 65,
+        fireConfetti({
+          particleCount: 55,
           angle: 120,
           spread: 55,
           origin: { x: 0.9, y: 0.65 },
@@ -144,21 +154,27 @@ export const ScratchRevealCard: React.FC<ScratchRevealCardProps> = ({
     revealTimersRef.current.push(t1);
   }, [cfg.confettiColors, onRevealed, theme]);
 
-  // Paint the high-DPI foil scratch canvas whenever theme, mode, or stage changes
+  // Paint the foil scratch canvas whenever theme, mode, or stage changes
   useEffect(() => {
-    if (stage !== 'scratch') return;
+    if (stage !== 'scratch') {
+      if (canvasRef.current) {
+        canvasRef.current.width = 0;
+        canvasRef.current.height = 0;
+      }
+      return;
+    }
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     // Use clientWidth/clientHeight so motion scale-in animations never skew logical dimensions
     const width = Math.max(260, Math.floor(canvas.clientWidth || canvas.offsetWidth || 360));
     const height = Math.max(200, Math.floor(canvas.clientHeight || canvas.offsetHeight || 240));
     logicalSizeRef.current = { width, height };
 
-    canvas.width = width * dpr;
-    canvas.height = height * dpr;
-    const ctx = canvas.getContext('2d');
+    canvas.width = Math.floor(width * dpr);
+    canvas.height = Math.floor(height * dpr);
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) return;
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -252,8 +268,8 @@ export const ScratchRevealCard: React.FC<ScratchRevealCardProps> = ({
 
   const evaluateScratchProgress = () => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    if (!canvas || canvas.width === 0 || canvas.height === 0) return;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) return;
 
     const { width, height } = canvas;
@@ -261,7 +277,7 @@ export const ScratchRevealCard: React.FC<ScratchRevealCardProps> = ({
     let transparentPixels = 0;
     let sampledPixels = 0;
 
-    // Sample every 16th pixel for crisp 60fps mobile performance
+    // Sample every 16th pixel for smooth mobile performance
     for (let i = 3; i < imageData.length; i += 64) {
       sampledPixels++;
       if (imageData[i] < 128) transparentPixels++;
@@ -278,7 +294,7 @@ export const ScratchRevealCard: React.FC<ScratchRevealCardProps> = ({
   const eraseAt = (clientX: number, clientY: number) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) return;
 
     const rect = canvas.getBoundingClientRect();
@@ -314,13 +330,16 @@ export const ScratchRevealCard: React.FC<ScratchRevealCardProps> = ({
       await navigator.clipboard.writeText(formatted);
       setCopiedAddr(true);
       playPopSound();
-      window.setTimeout(() => setCopiedAddr(false), 2500);
+      if (copyTimerRef.current !== undefined) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => setCopiedAddr(false), 2500);
     } catch {
       setCopiedAddr(false);
     }
   };
 
-  const giftIdeas = getGiftIdeasForHobbies(personHobbies);
+  const giftIdeas = useMemo(() => getGiftIdeasForHobbies(personHobbies), [personHobbies]);
 
   return (
     <div className="w-full space-y-5">
@@ -361,13 +380,14 @@ export const ScratchRevealCard: React.FC<ScratchRevealCardProps> = ({
                   e.currentTarget.setPointerCapture(e.pointerId);
                   isDrawingRef.current = true;
                   lastPointRef.current = null;
+                  beginActiveInteraction('scratch-card');
                   eraseAt(e.clientX, e.clientY);
                 }}
                 onPointerMove={(e) => {
                   if (!isDrawingRef.current) return;
                   eraseAt(e.clientX, e.clientY);
                   const now = performance.now();
-                  if (now - lastEvalTimeRef.current > 120) {
+                  if (now - lastEvalTimeRef.current > 180) {
                     lastEvalTimeRef.current = now;
                     evaluateScratchProgress();
                   }
@@ -375,11 +395,13 @@ export const ScratchRevealCard: React.FC<ScratchRevealCardProps> = ({
                 onPointerUp={() => {
                   isDrawingRef.current = false;
                   lastPointRef.current = null;
+                  endActiveInteraction('scratch-card');
                   evaluateScratchProgress();
                 }}
                 onPointerCancel={() => {
                   isDrawingRef.current = false;
                   lastPointRef.current = null;
+                  endActiveInteraction('scratch-card');
                 }}
                 className="absolute inset-0 w-full h-full cursor-crosshair touch-none"
                 aria-label="Scratch off festive foil to reveal your Secret Santa match"
@@ -749,4 +771,6 @@ export const ScratchRevealCard: React.FC<ScratchRevealCardProps> = ({
       </AnimatePresence>
     </div>
   );
-};
+});
+
+ScratchRevealCard.displayName = 'ScratchRevealCard';

@@ -32,7 +32,6 @@ import {
   ThemeCardTrim,
 } from "../../components/themes/FestiveCharacters";
 import {AvatarGraphic} from "../../components/avatars/AvatarGraphic";
-import {ScratchRevealCard} from "../reveal/ScratchRevealCard";
 import {
   fetchMyGifteeMatch,
   fetchMySecretSantaIdentity,
@@ -47,17 +46,40 @@ import {WORKSHOP_DATA_RESET_EVENT} from "../../services/adminTestingResetService
 import {SantaDeliveryNote} from "../../components/themes/SantaDeliveryNote";
 import {DELIVERY_STAGES} from "../../data/workshopContent";
 import {playChimeSound, playPopSound} from "../../utils/sound";
-import {JoinConfettiCanvas} from "../../components/animations/JoinConfettiCanvas";
 import {
   formatBudgetGuide,
   getDeliveryStageInfo,
   hasCorrectSantaGuess,
 } from "../../utils/workshopLogic";
 import {GoldenSecretEnvelope} from "../../components/secret/GoldenSecretEnvelope";
-import {SantasWorkshopHub} from "../workshop/SantasWorkshopHub";
 import {WorkshopScooterLoader} from "../../components/loading/WorkshopScooterLoader";
+import {FeatureErrorBoundary} from "../../components/common/ErrorBoundary";
+import {
+  formatCompactCountdown,
+  LiveCountdownBlocks,
+} from "./LiveCountdownBlocks";
+import {useAnimationQuality} from "../../utils/performanceQuality";
+import {scheduleIdlePrefetch} from "../../utils/prefetch";
 import {GroupAnnouncement} from "../../types/rbac";
 import {listGroupAnnouncements} from "../../services/rbacService";
+
+const loadWorkshopHub = () =>
+  import("../workshop/SantasWorkshopHub").then((module) => ({
+    default: module.SantasWorkshopHub,
+  }));
+const SantasWorkshopHub = lazy(loadWorkshopHub);
+
+const ScratchRevealCard = lazy(() =>
+  import("../reveal/ScratchRevealCard").then((module) => ({
+    default: module.ScratchRevealCard,
+  })),
+);
+
+const JoinConfettiCanvas = lazy(() =>
+  import("../../components/animations/JoinConfettiCanvas").then((module) => ({
+    default: module.JoinConfettiCanvas,
+  })),
+);
 
 const HandbookView = lazy(() =>
   import("../handbook/HandbookView").then((module) => ({
@@ -76,61 +98,6 @@ interface CountdownAndRevealHubProps {
   onCelebrationComplete?: () => void;
   onEditDetails: () => void;
   onOpenGoldenSecretEnvelope?: () => Promise<void> | void;
-}
-
-interface TimeParts {
-  days: string;
-  hours: string;
-  minutes: string;
-  seconds: string;
-  daysNum: number;
-  hoursNum: number;
-  minutesNum: number;
-  secondsNum: number;
-  expired: boolean;
-}
-
-function getCountdownParts(target: Date, nowMs: number): TimeParts {
-  const diff = target.getTime() - nowMs;
-  if (diff <= 0) {
-    return {
-      days: "00",
-      hours: "00",
-      minutes: "00",
-      seconds: "00",
-      daysNum: 0,
-      hoursNum: 0,
-      minutesNum: 0,
-      secondsNum: 0,
-      expired: true,
-    };
-  }
-  const totalSec = Math.floor(diff / 1000);
-  const daysNum = Math.floor(totalSec / 86400);
-  const hoursNum = Math.floor((totalSec % 86400) / 3600);
-  const minutesNum = Math.floor((totalSec % 3600) / 60);
-  const secondsNum = totalSec % 60;
-  return {
-    days: String(daysNum).padStart(2, "0"),
-    hours: String(hoursNum).padStart(2, "0"),
-    minutes: String(minutesNum).padStart(2, "0"),
-    seconds: String(secondsNum).padStart(2, "0"),
-    daysNum,
-    hoursNum,
-    minutesNum,
-    secondsNum,
-    expired: false,
-  };
-}
-
-function formatRemainingSummary(parts: TimeParts, targetLabel: string): string {
-  if (parts.expired) {
-    return `${targetLabel} has arrived!`;
-  }
-  const dayUnit = parts.daysNum === 1 ? "day" : "days";
-  const hourUnit = parts.hoursNum === 1 ? "hour" : "hours";
-  const minUnit = parts.minutesNum === 1 ? "minute" : "minutes";
-  return `${parts.daysNum} ${dayUnit}, ${parts.hoursNum} ${hourUnit}, and ${parts.minutesNum} ${minUnit} remaining until ${targetLabel}`;
 }
 
 function formatReadableDate(date: Date, timeZone: string): string {
@@ -184,7 +151,7 @@ const DEMO_PREVIEW_SANTA: SantaIdentityReveal = {
   santaHobbies: ["Gaming", "Technology", "Anime", "Coffee"],
 };
 
-export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = ({
+export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = React.memo(({
   theme,
   event,
   participant,
@@ -197,6 +164,7 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = ({
   onOpenGoldenSecretEnvelope,
 }) => {
   const cfg = THEME_CONFIGS[theme];
+  const {resolved: animQuality, reducedMotion} = useAnimationQuality();
   // Event dates do not change on the one-second countdown ticks.
   const gifteeDateLabel = useMemo(
     () => formatReadableDate(event.gifteeRevealAt, event.timezone),
@@ -211,7 +179,6 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = ({
     [event.santaIdentityRevealAt.getTime(), event.timezone],
   );
 
-  const [nowMs, setNowMs] = useState(() => Date.now());
   const [gifteeMatch, setGifteeMatch] = useState<MatchAssignment | null>(null);
   const [santaReveal, setSantaReveal] = useState<SantaIdentityReveal | null>(
     null,
@@ -257,33 +224,53 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = ({
     }
   }, [celebrateOnMount]);
 
+  // Milestone-only clock: fires ONLY when an event phase boundary is crossed (never every second!)
+  const gifteeTargetMs = event.gifteeRevealAt.getTime();
+  const deadlineTargetMs = event.giftDeadline.getTime();
+  const santaTargetMs = event.santaIdentityRevealAt.getTime();
+
+  const [phaseClockMs, setPhaseClockMs] = useState(() => Date.now());
+
   useEffect(() => {
     let timer: number | undefined;
-    const syncClock = () => {
-      window.clearInterval(timer);
+    const scheduleNextMilestone = () => {
+      window.clearTimeout(timer);
+      const now = Date.now();
+      setPhaseClockMs(now);
       if (document.hidden) return;
-      setNowMs(Date.now());
-      timer = window.setInterval(() => setNowMs(Date.now()), 1000);
+      const upcoming = [gifteeTargetMs, deadlineTargetMs, santaTargetMs]
+        .filter((ts) => ts > now)
+        .sort((a, b) => a - b);
+      if (upcoming.length === 0) return;
+      // Cap setTimeout delay to 24h to avoid 32-bit timer overflow
+      const delay = Math.min(upcoming[0] - now + 120, 24 * 60 * 60 * 1000);
+      timer = window.setTimeout(scheduleNextMilestone, delay);
     };
-    syncClock();
-    document.addEventListener("visibilitychange", syncClock);
+    scheduleNextMilestone();
+    document.addEventListener("visibilitychange", scheduleNextMilestone);
     return () => {
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", syncClock);
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", scheduleNextMilestone);
     };
-  }, []);
+  }, [gifteeTargetMs, deadlineTargetMs, santaTargetMs]);
+
+  // Gently prefetch Workshop chunk during browser idle time when on Home tab
+  useEffect(() => {
+    if (activeTab !== "home") return;
+    return scheduleIdlePrefetch("workshop-hub", loadWorkshopHub);
+  }, [activeTab]);
 
   const gifteeTimer = useMemo(
-    () => getCountdownParts(event.gifteeRevealAt, nowMs),
-    [event.gifteeRevealAt, nowMs],
+    () => ({expired: phaseClockMs >= gifteeTargetMs}),
+    [phaseClockMs, gifteeTargetMs],
   );
   const giftDeadlineTimer = useMemo(
-    () => getCountdownParts(event.giftDeadline, nowMs),
-    [event.giftDeadline, nowMs],
+    () => ({expired: phaseClockMs >= deadlineTargetMs}),
+    [phaseClockMs, deadlineTargetMs],
   );
   const santaIdentityTimer = useMemo(
-    () => getCountdownParts(event.santaIdentityRevealAt, nowMs),
-    [event.santaIdentityRevealAt, nowMs],
+    () => ({expired: phaseClockMs >= santaTargetMs}),
+    [phaseClockMs, santaTargetMs],
   );
 
   // Lifted real-time delivery tracking & incoming channel state (persists across Home <-> Workshop tabs)
@@ -641,131 +628,20 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = ({
         ? "celebrating"
         : "checklist";
 
-  const ringStroke =
-    theme === "chocolate"
-      ? "#b45309"
-      : theme === "funny"
-        ? "#db2777"
-        : "#e11d48";
-
-  const ringTrack =
-    theme === "chocolate"
-      ? "#ecd3ad"
-      : theme === "funny"
-        ? "#fde68a"
-        : "#e0e7ff";
-
-  const renderTimerBlocks = (parts: TimeParts, targetLabel = "Reveal Time") => {
-    const circumference = 2 * Math.PI * 30;
-    const units = [
-      {
-        label: "Days",
-        value: parts.days,
-        progress: Math.min(1, parts.daysNum / 30),
-      },
-      {
-        label: "Hours",
-        value: parts.hours,
-        progress: parts.hoursNum / 24,
-      },
-      {
-        label: "Minutes",
-        value: parts.minutes,
-        progress: parts.minutesNum / 60,
-      },
-      {
-        label: "Seconds",
-        value: parts.seconds,
-        progress: parts.secondsNum / 60,
-      },
-    ];
-
-    return (
-      <div className='space-y-3'>
-        <div
-          role='timer'
-          aria-live='off'
-          aria-label={formatRemainingSummary(parts, targetLabel)}
-          className='grid grid-cols-4 gap-2 sm:gap-3.5 max-w-lg mx-auto'
-        >
-          {units.map((block) => {
-            const dashOffset =
-              circumference * (1 - Math.max(0.04, block.progress));
-            return (
-              <div
-                key={block.label}
-                className={`relative rounded-2xl py-3 px-1.5 sm:px-2.5 border shadow-sm flex flex-col items-center justify-center transition-colors ${
-                  theme === "chocolate"
-                    ? "bg-[#fffaf2] border-[#cfa375]"
-                    : theme === "funny"
-                      ? "bg-[#fffdf5] border-amber-400"
-                      : "bg-white border-indigo-200"
-                }`}
-              >
-                <div className='relative w-16 h-16 sm:w-[74px] sm:h-[74px] flex items-center justify-center'>
-                  <svg
-                    viewBox='0 0 72 72'
-                    className='w-full h-full -rotate-90'
-                    aria-hidden='true'
-                  >
-                    <circle
-                      cx='36'
-                      cy='36'
-                      r='30'
-                      fill='none'
-                      stroke={ringTrack}
-                      strokeWidth='5'
-                    />
-                    <circle
-                      cx='36'
-                      cy='36'
-                      r='30'
-                      fill='none'
-                      stroke={ringStroke}
-                      strokeWidth='5'
-                      strokeLinecap='round'
-                      strokeDasharray={circumference}
-                      strokeDashoffset={dashOffset}
-                      className='transition-[stroke-dashoffset] duration-700 ease-out'
-                    />
-                  </svg>
-                  <motion.span
-                    key={`${block.label}-${block.value}`}
-                    initial={{y: -6, opacity: 0.35, scale: 0.92}}
-                    animate={{y: 0, opacity: 1, scale: 1}}
-                    transition={{type: "spring", stiffness: 420, damping: 26}}
-                    className={`absolute font-mono-tabular text-xl sm:text-2xl font-extrabold ${cfg.cardText}`}
-                  >
-                    {block.value}
-                  </motion.span>
-                </div>
-                <p
-                  className={`text-[11px] font-bold uppercase tracking-wider mt-1 ${cfg.mutedText}`}
-                >
-                  {block.label}
-                </p>
-              </div>
-            );
-          })}
-        </div>
-
-        <p className={`text-xs sm:text-sm font-semibold ${cfg.mutedText}`}>
-          {formatRemainingSummary(parts, targetLabel)}
-        </p>
-      </div>
-    );
-  };
-
   return (
     <>
-      <JoinConfettiCanvas
-        active={showJoinConfetti}
-        theme={theme}
-        onComplete={() => {
-          setShowJoinConfetti(false);
-          onCelebrationComplete?.();
-        }}
-      />
+      {showJoinConfetti && (
+        <Suspense fallback={null}>
+          <JoinConfettiCanvas
+            active={showJoinConfetti}
+            theme={theme}
+            onComplete={() => {
+              setShowJoinConfetti(false);
+              onCelebrationComplete?.();
+            }}
+          />
+        </Suspense>
+      )}
       <motion.section
         initial={{opacity: 0, y: 18}}
         animate={{opacity: 1, y: 0}}
@@ -934,29 +810,39 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = ({
                         </p>
                       </div>
                     ) : activeGiftee ? (
-                      <ScratchRevealCard
-                        key={`giftee-${previewStage}-${activeGiftee.giverKey}-${activeGiftee.recipientName}-${previewResetTick}`}
-                        theme={theme}
-                        mode='giftee'
-                        personName={activeGiftee.recipientName}
-                        personAvatarId={activeGiftee.recipientAvatarId}
-                        personHobbies={activeGiftee.recipientHobbies}
-                        personAddress={activeGiftee.recipientAddress}
-                        personAmazonWishlistUrl={
-                          activeGiftee.recipientAmazonWishlistUrl
-                        }
-                        budgetText={formatBudgetGuide(event.budget)}
-                        budgetAnnouncement={event.budget.announcement}
-                        recipientDislikes={activeGiftee.recipientDislikes}
-                        alreadyRevealed={gifteeRevealed}
-                        onRevealed={() => setGifteeRevealed(true)}
-                        onOpenMailbox={() =>
-                          jumpToWorkshopFeature("mailbox-outgoing")
-                        }
-                        onOpenDelivery={() =>
-                          jumpToWorkshopFeature("delivery-outgoing")
-                        }
-                      />
+                      <FeatureErrorBoundary featureName='Scratch Reveal Card'>
+                        <Suspense
+                          fallback={
+                            <div className='py-8 text-sm font-medium text-slate-600'>
+                              Preparing your scratch card…
+                            </div>
+                          }
+                        >
+                          <ScratchRevealCard
+                            key={`giftee-${previewStage}-${activeGiftee.giverKey}-${activeGiftee.recipientName}-${previewResetTick}`}
+                            theme={theme}
+                            mode='giftee'
+                            personName={activeGiftee.recipientName}
+                            personAvatarId={activeGiftee.recipientAvatarId}
+                            personHobbies={activeGiftee.recipientHobbies}
+                            personAddress={activeGiftee.recipientAddress}
+                            personAmazonWishlistUrl={
+                              activeGiftee.recipientAmazonWishlistUrl
+                            }
+                            budgetText={formatBudgetGuide(event.budget)}
+                            budgetAnnouncement={event.budget.announcement}
+                            recipientDislikes={activeGiftee.recipientDislikes}
+                            alreadyRevealed={gifteeRevealed}
+                            onRevealed={() => setGifteeRevealed(true)}
+                            onOpenMailbox={() =>
+                              jumpToWorkshopFeature("mailbox-outgoing")
+                            }
+                            onOpenDelivery={() =>
+                              jumpToWorkshopFeature("delivery-outgoing")
+                            }
+                          />
+                        </Suspense>
+                      </FeatureErrorBoundary>
                     ) : (
                       <div className='rounded-2xl bg-amber-50 border border-amber-200 p-5 text-sm text-amber-950 space-y-3'>
                         <p>
@@ -990,7 +876,11 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = ({
                         <Gift className='w-4 h-4' />
                         <span>Send your gift before {deadlineDateLabel}!</span>
                       </div>
-                      {renderTimerBlocks(giftDeadlineTimer, "Gift Deadline")}
+                      <LiveCountdownBlocks
+                        targetMs={deadlineTargetMs}
+                        targetLabel='Gift Deadline'
+                        theme={theme}
+                      />
                       <p className='text-xs text-rose-900/75'>
                         After the gift deadline passes, the countdown to reveal
                         who YOUR Secret Santa is will begin!
@@ -1020,10 +910,11 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = ({
                       {santaDateLabel}
                     </div>
 
-                    {renderTimerBlocks(
-                      santaIdentityTimer,
-                      "Secret Santa Identity Reveal",
-                    )}
+                    <LiveCountdownBlocks
+                      targetMs={santaTargetMs}
+                      targetLabel='Secret Santa Identity Reveal'
+                      theme={theme}
+                    />
 
                     {activeGiftee && (
                       <div className='pt-3 border-t border-black/10 space-y-3'>
@@ -1049,28 +940,32 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = ({
                           </button>
                         </div>
                         {showGifteeCardInStage3 && (
-                          <ScratchRevealCard
-                            key={`stage3a-giftee-${activeGiftee.giverKey}-${activeGiftee.recipientName}`}
-                            theme={theme}
-                            mode='giftee'
-                            personName={activeGiftee.recipientName}
-                            personAvatarId={activeGiftee.recipientAvatarId}
-                            personHobbies={activeGiftee.recipientHobbies}
-                            personAddress={activeGiftee.recipientAddress}
-                            personAmazonWishlistUrl={
-                              activeGiftee.recipientAmazonWishlistUrl
-                            }
-                            budgetText={formatBudgetGuide(event.budget)}
-                            budgetAnnouncement={event.budget.announcement}
-                            recipientDislikes={activeGiftee.recipientDislikes}
-                            alreadyRevealed={true}
-                            onOpenMailbox={() =>
-                              jumpToWorkshopFeature("mailbox-outgoing")
-                            }
-                            onOpenDelivery={() =>
-                              jumpToWorkshopFeature("delivery-outgoing")
-                            }
-                          />
+                          <FeatureErrorBoundary featureName='Giftee Card'>
+                            <Suspense fallback={null}>
+                              <ScratchRevealCard
+                                key={`stage3a-giftee-${activeGiftee.giverKey}-${activeGiftee.recipientName}`}
+                                theme={theme}
+                                mode='giftee'
+                                personName={activeGiftee.recipientName}
+                                personAvatarId={activeGiftee.recipientAvatarId}
+                                personHobbies={activeGiftee.recipientHobbies}
+                                personAddress={activeGiftee.recipientAddress}
+                                personAmazonWishlistUrl={
+                                  activeGiftee.recipientAmazonWishlistUrl
+                                }
+                                budgetText={formatBudgetGuide(event.budget)}
+                                budgetAnnouncement={event.budget.announcement}
+                                recipientDislikes={activeGiftee.recipientDislikes}
+                                alreadyRevealed={true}
+                                onOpenMailbox={() =>
+                                  jumpToWorkshopFeature("mailbox-outgoing")
+                                }
+                                onOpenDelivery={() =>
+                                  jumpToWorkshopFeature("delivery-outgoing")
+                                }
+                              />
+                            </Suspense>
+                          </FeatureErrorBoundary>
                         )}
                       </div>
                     )}
@@ -1094,16 +989,26 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = ({
                     </div>
 
                     {activeSantaIdentity ? (
-                      <ScratchRevealCard
-                        key={`santa-${previewStage}-${activeSantaIdentity.recipientKey}-${activeSantaIdentity.santaName}-${previewResetTick}`}
-                        theme={theme}
-                        mode='secret-santa'
-                        personName={activeSantaIdentity.santaName}
-                        personAvatarId={activeSantaIdentity.santaAvatarId}
-                        personHobbies={activeSantaIdentity.santaHobbies}
-                        alreadyRevealed={santaRevealed}
-                        onRevealed={() => setSantaRevealed(true)}
-                      />
+                      <FeatureErrorBoundary featureName='Secret Santa Reveal Card'>
+                        <Suspense
+                          fallback={
+                            <div className='py-8 text-sm font-medium text-slate-600'>
+                              Preparing your reveal card…
+                            </div>
+                          }
+                        >
+                          <ScratchRevealCard
+                            key={`santa-${previewStage}-${activeSantaIdentity.recipientKey}-${activeSantaIdentity.santaName}-${previewResetTick}`}
+                            theme={theme}
+                            mode='secret-santa'
+                            personName={activeSantaIdentity.santaName}
+                            personAvatarId={activeSantaIdentity.santaAvatarId}
+                            personHobbies={activeSantaIdentity.santaHobbies}
+                            alreadyRevealed={santaRevealed}
+                            onRevealed={() => setSantaRevealed(true)}
+                          />
+                        </Suspense>
+                      </FeatureErrorBoundary>
                     ) : (
                       <div className='rounded-2xl bg-amber-50 border border-amber-200 p-5 text-sm text-amber-950 space-y-3'>
                         <p>
@@ -1148,28 +1053,32 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = ({
                           </button>
                         </div>
                         {showGifteeCardInStage3 && (
-                          <ScratchRevealCard
-                            key={`stage3b-giftee-${activeGiftee.giverKey}-${activeGiftee.recipientName}`}
-                            theme={theme}
-                            mode='giftee'
-                            personName={activeGiftee.recipientName}
-                            personAvatarId={activeGiftee.recipientAvatarId}
-                            personHobbies={activeGiftee.recipientHobbies}
-                            personAddress={activeGiftee.recipientAddress}
-                            personAmazonWishlistUrl={
-                              activeGiftee.recipientAmazonWishlistUrl
-                            }
-                            budgetText={formatBudgetGuide(event.budget)}
-                            budgetAnnouncement={event.budget.announcement}
-                            recipientDislikes={activeGiftee.recipientDislikes}
-                            alreadyRevealed={true}
-                            onOpenMailbox={() =>
-                              jumpToWorkshopFeature("mailbox-outgoing")
-                            }
-                            onOpenDelivery={() =>
-                              jumpToWorkshopFeature("delivery-outgoing")
-                            }
-                          />
+                          <FeatureErrorBoundary featureName='Giftee Card'>
+                            <Suspense fallback={null}>
+                              <ScratchRevealCard
+                                key={`stage3b-giftee-${activeGiftee.giverKey}-${activeGiftee.recipientName}`}
+                                theme={theme}
+                                mode='giftee'
+                                personName={activeGiftee.recipientName}
+                                personAvatarId={activeGiftee.recipientAvatarId}
+                                personHobbies={activeGiftee.recipientHobbies}
+                                personAddress={activeGiftee.recipientAddress}
+                                personAmazonWishlistUrl={
+                                  activeGiftee.recipientAmazonWishlistUrl
+                                }
+                                budgetText={formatBudgetGuide(event.budget)}
+                                budgetAnnouncement={event.budget.announcement}
+                                recipientDislikes={activeGiftee.recipientDislikes}
+                                alreadyRevealed={true}
+                                onOpenMailbox={() =>
+                                  jumpToWorkshopFeature("mailbox-outgoing")
+                                }
+                                onOpenDelivery={() =>
+                                  jumpToWorkshopFeature("delivery-outgoing")
+                                }
+                              />
+                            </Suspense>
+                          </FeatureErrorBoundary>
                         )}
                       </div>
                     )}
@@ -1199,13 +1108,21 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = ({
                         <span>Giftee Reveal: {gifteeDateLabel}</span>
                       </div>
 
-                      {renderTimerBlocks(gifteeTimer, "Reveal Time")}
+                      <LiveCountdownBlocks
+                        targetMs={gifteeTargetMs}
+                        targetLabel='Reveal Time'
+                        theme={theme}
+                      />
                     </div>
 
                     {/* Animated Gift Exchange Ring Visual */}
                     <div className='py-2 flex items-center justify-center gap-4 sm:gap-7'>
                       <motion.div
-                        animate={{y: [0, -6, 0]}}
+                        animate={
+                          reducedMotion || animQuality === "low"
+                            ? undefined
+                            : {y: [0, -6, 0]}
+                        }
                         transition={{repeat: Infinity, duration: 2.8}}
                         className='rounded-2xl bg-white/80 p-1.5 shadow-md'
                       >
@@ -1667,66 +1584,79 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = ({
         ) : activeTab === "handbook" ? (
           /* Complete Feature & User Guide Tab (Theme-Adapted Handbook) */
           <div className='w-full h-full min-h-0 flex flex-col'>
-            <Suspense
-              fallback={
-                <WorkshopScooterLoader
-                  variant='card'
-                  label={`Loading ${cfg.handbookTabLabel}…`}
+            <FeatureErrorBoundary featureName={cfg.handbookTabLabel}>
+              <Suspense
+                fallback={
+                  <WorkshopScooterLoader
+                    variant='card'
+                    label={`Loading ${cfg.handbookTabLabel}…`}
+                  />
+                }
+              >
+                <HandbookView
+                  theme={theme}
+                  onGoHome={() => onChangeTab("home")}
+                  onGoWorkshop={() => onChangeTab("workshop")}
+                  onEditDetails={onEditDetails}
                 />
-              }
-            >
-              <HandbookView
-                theme={theme}
-                onGoHome={() => onChangeTab("home")}
-                onGoWorkshop={() => onChangeTab("workshop")}
-                onEditDetails={onEditDetails}
-              />
-            </Suspense>
+              </Suspense>
+            </FeatureErrorBoundary>
           </div>
         ) : (
           /* Dedicated Workshop Tab (Mailbox, Sleigh, Advent Calendar & Games) */
           <div className='w-full h-full min-h-0'>
-            <SantasWorkshopHub
-              theme={theme}
-              event={event}
-              participant={participant}
-              gifteeMatch={activeGiftee}
-              santaReveal={activeSantaIdentity}
-              incomingAssignment={incomingAssignment}
-              incomingDelivery={incomingDelivery}
-              incomingAck={incomingAck}
-              outgoingDelivery={outgoingDelivery}
-              gifteeRevealReady={
-                showingGifteeReveal ||
-                showingSantaIdentityCountdown ||
-                showingSantaIdentityReveal
-              }
-              santaIdentityReady={showingSantaIdentityReveal}
-              countdownSummaryLabel={
-                showingSantaIdentityReveal
-                  ? "Meet Your Secret Santa! 🎅"
-                  : showingSantaIdentityCountdown
-                    ? `${santaIdentityTimer.days}d ${santaIdentityTimer.hours}h ${santaIdentityTimer.minutes}m`
-                    : showingGifteeReveal
-                      ? "Giftee Reveal Unlocked! 🎉"
-                      : `${gifteeTimer.days}d ${gifteeTimer.hours}h ${gifteeTimer.minutes}m`
-              }
-              isLiveFirestoreEvent={isLiveFirestoreEvent}
-              requestedFeature={requestedWorkshopFeature}
-              onClearRequestedFeature={() => setRequestedWorkshopFeature(null)}
-              onOpenGoldenSecretEnvelope={onOpenGoldenSecretEnvelope}
-              onTriggerGrandReveal={() => {
-                if (!event.isMatched) {
-                  setPreviewStage("preview-giftee");
-                  setGifteeRevealed(false);
+            <FeatureErrorBoundary featureName={cfg.workshopTabLabel}>
+              <Suspense
+                fallback={
+                  <WorkshopScooterLoader
+                    variant='card'
+                    label={`Loading ${cfg.workshopTabLabel}…`}
+                  />
                 }
-                onChangeTab("home");
-                window.scrollTo({top: 0, behavior: "smooth"});
-              }}
-            />
+              >
+                <SantasWorkshopHub
+                  theme={theme}
+                  event={event}
+                  participant={participant}
+                  gifteeMatch={activeGiftee}
+                  santaReveal={activeSantaIdentity}
+                  incomingAssignment={incomingAssignment}
+                  incomingDelivery={incomingDelivery}
+                  incomingAck={incomingAck}
+                  outgoingDelivery={outgoingDelivery}
+                  gifteeRevealReady={
+                    showingGifteeReveal ||
+                    showingSantaIdentityCountdown ||
+                    showingSantaIdentityReveal
+                  }
+                  santaIdentityReady={showingSantaIdentityReveal}
+                  countdownSummaryLabel={
+                    showingSantaIdentityReveal
+                      ? "Meet Your Secret Santa! 🎅"
+                      : showingSantaIdentityCountdown
+                        ? formatCompactCountdown(santaTargetMs, Date.now())
+                        : showingGifteeReveal
+                          ? "Giftee Reveal Unlocked! 🎉"
+                          : formatCompactCountdown(gifteeTargetMs, Date.now())
+                  }
+                  isLiveFirestoreEvent={isLiveFirestoreEvent}
+                  requestedFeature={requestedWorkshopFeature}
+                  onClearRequestedFeature={() => setRequestedWorkshopFeature(null)}
+                  onOpenGoldenSecretEnvelope={onOpenGoldenSecretEnvelope}
+                  onTriggerGrandReveal={() => {
+                    if (!event.isMatched) {
+                      setPreviewStage("preview-giftee");
+                      setGifteeRevealed(false);
+                    }
+                    onChangeTab("home");
+                    window.scrollTo({top: 0, behavior: "smooth"});
+                  }}
+                />
+              </Suspense>
+            </FeatureErrorBoundary>
           </div>
         )}
       </motion.section>
     </>
   );
-};
+});

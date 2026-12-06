@@ -1,6 +1,6 @@
 import React, {useCallback, useRef, useState} from "react";
 import {motion, AnimatePresence} from "motion/react";
-import confetti from "canvas-confetti";
+import {fireConfetti} from "../../utils/confetti";
 import {ThemeId} from "../../types/secretSanta";
 import {THEME_CONFIGS} from "../../components/themes/ThemeConfig";
 import {
@@ -109,7 +109,7 @@ export const JoinQuestionScreen: React.FC<JoinQuestionScreenProps> = ({
     if (joining) return;
     setJoining(true);
     playChimeSound();
-    confetti({
+    void fireConfetti({
       particleCount: 90,
       spread: 75,
       origin: {y: 0.62},

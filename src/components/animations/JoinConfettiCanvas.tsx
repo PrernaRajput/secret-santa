@@ -1,6 +1,10 @@
 import React, { useEffect, useRef } from 'react';
 import { ThemeId } from '../../types/secretSanta';
 import { THEME_CONFIGS } from '../themes/ThemeConfig';
+import {
+  getAnimationQualityState,
+  registerCanvasEngine,
+} from '../../utils/performanceQuality';
 
 interface JoinConfettiCanvasProps {
   active: boolean;
@@ -47,10 +51,10 @@ function drawStar(ctx: CanvasRenderingContext2D, radius: number) {
 }
 
 /**
- * Full-viewport high-DPI HTML5 Canvas confetti celebration triggered when
+ * Full-viewport HTML5 Canvas confetti celebration triggered when
  * a participant completes joining on the "You're In!" screen.
  */
-export const JoinConfettiCanvas: React.FC<JoinConfettiCanvasProps> = ({
+export const JoinConfettiCanvas: React.FC<JoinConfettiCanvasProps> = React.memo(({
   active,
   theme,
   onComplete,
@@ -62,10 +66,8 @@ export const JoinConfettiCanvas: React.FC<JoinConfettiCanvasProps> = ({
   useEffect(() => {
     if (!active) return;
 
-    const prefersReducedMotion =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReducedMotion) {
+    const qualityState = getAnimationQualityState();
+    if (qualityState.reducedMotion || document.hidden) {
       onCompleteRef.current?.();
       return;
     }
@@ -75,12 +77,16 @@ export const JoinConfettiCanvas: React.FC<JoinConfettiCanvasProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    const scaleFactor =
+      qualityState.resolved === 'high' ? 0.85 : qualityState.resolved === 'balanced' ? 0.55 : 0.3;
+    const scaleCount = (n: number) => Math.max(10, Math.round(n * scaleFactor));
+
     const colors = THEME_CONFIGS[theme].confettiColors;
     const shapes: ConfettiShape[] = ['rect', 'ribbon', 'circle', 'star'];
 
     let width = window.innerWidth;
     let height = window.innerHeight;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
 
     const resize = () => {
       width = window.innerWidth;
@@ -123,24 +129,26 @@ export const JoinConfettiCanvas: React.FC<JoinConfettiCanvasProps> = ({
           gravity: 0.22 + Math.random() * 0.14,
           opacity: 1,
           age: 0,
-          maxAge: 145 + Math.floor(Math.random() * 70),
+          maxAge: 130 + Math.floor(Math.random() * 60),
         });
       }
     };
 
     // Wave 1: Center festive shower
-    spawnBurst(width * 0.5, height * 0.42, 75, -155, -25, 6, 15);
+    spawnBurst(width * 0.5, height * 0.42, scaleCount(70), -155, -25, 6, 15);
 
     // Wave 2: Dual left & right celebration cannons
     const wave2Timer = window.setTimeout(() => {
-      spawnBurst(width * 0.08, height * 0.65, 55, -80, -32, 9, 17);
-      spawnBurst(width * 0.92, height * 0.65, 55, -148, -100, 9, 17);
+      if (document.hidden) return;
+      spawnBurst(width * 0.08, height * 0.65, scaleCount(48), -80, -32, 9, 17);
+      spawnBurst(width * 0.92, height * 0.65, scaleCount(48), -148, -100, 9, 17);
     }, 220);
 
     // Wave 3: Top gentle celebratory flutter
     const wave3Timer = window.setTimeout(() => {
-      spawnBurst(width * 0.35, height * 0.2, 35, -140, -40, 4, 9);
-      spawnBurst(width * 0.65, height * 0.2, 35, -140, -40, 4, 9);
+      if (document.hidden) return;
+      spawnBurst(width * 0.35, height * 0.2, scaleCount(30), -140, -40, 4, 9);
+      spawnBurst(width * 0.65, height * 0.2, scaleCount(30), -140, -40, 4, 9);
     }, 520);
 
     let rafId = 0;
@@ -151,7 +159,30 @@ export const JoinConfettiCanvas: React.FC<JoinConfettiCanvasProps> = ({
     const w2Done = window.setTimeout(markWaveDone, 240);
     const w3Done = window.setTimeout(markWaveDone, 540);
 
+    const stopAndRelease = () => {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+      particles.length = 0;
+      canvas.width = 0;
+      canvas.height = 0;
+    };
+    const unregisterCanvas = registerCanvasEngine('join-confetti', stopAndRelease);
+
+    const handleVisibility = () => {
+      if (document.hidden) {
+        stopAndRelease();
+        onCompleteRef.current?.();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
     const renderFrame = () => {
+      if (document.hidden) {
+        stopAndRelease();
+        onCompleteRef.current?.();
+        return;
+      }
+
       ctx.clearRect(0, 0, width, height);
 
       for (let i = particles.length - 1; i >= 0; i--) {
@@ -159,7 +190,6 @@ export const JoinConfettiCanvas: React.FC<JoinConfettiCanvasProps> = ({
         p.age += 1;
         p.vx *= p.drag;
         p.vy = p.vy * p.drag + p.gravity;
-        // Subtle horizontal flutter
         p.x += p.vx + Math.sin(p.tilt) * 0.85;
         p.y += p.vy;
         p.rotation += p.rotationSpeed;
@@ -198,7 +228,7 @@ export const JoinConfettiCanvas: React.FC<JoinConfettiCanvasProps> = ({
       if (particles.length > 0 || wavesRemaining > 0) {
         rafId = requestAnimationFrame(renderFrame);
       } else {
-        ctx.clearRect(0, 0, width, height);
+        stopAndRelease();
         onCompleteRef.current?.();
       }
     };
@@ -206,12 +236,14 @@ export const JoinConfettiCanvas: React.FC<JoinConfettiCanvasProps> = ({
     rafId = requestAnimationFrame(renderFrame);
 
     return () => {
+      unregisterCanvas();
       window.removeEventListener('resize', resize);
+      document.removeEventListener('visibilitychange', handleVisibility);
       window.clearTimeout(wave2Timer);
       window.clearTimeout(wave3Timer);
       window.clearTimeout(w2Done);
       window.clearTimeout(w3Done);
-      cancelAnimationFrame(rafId);
+      stopAndRelease();
     };
   }, [active, theme]);
 
@@ -224,4 +256,6 @@ export const JoinConfettiCanvas: React.FC<JoinConfettiCanvasProps> = ({
       className="fixed inset-0 z-40 w-full h-full pointer-events-none"
     />
   );
-};
+});
+
+JoinConfettiCanvas.displayName = 'JoinConfettiCanvas';

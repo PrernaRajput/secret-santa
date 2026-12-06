@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import confetti from 'canvas-confetti';
+import { fireConfetti } from '../../utils/confetti';
+import { beginActiveInteraction, endActiveInteraction } from '../../utils/performanceQuality';
 import {
   CheckCircle2,
   Cookie,
@@ -179,7 +180,7 @@ function renderDecorationVisual(
 export const GingerbreadCookiePreview: React.FC<{
   design: GingerbreadDesign;
   size?: number;
-}> = ({ design, size = 64 }) => {
+}> = React.memo(({ design, size = 64 }) => {
   const icingHex =
     GINGERBREAD_ICING_COLORS.find((c) => c.id === design.icingColor)?.hex || '#fffdf7';
   return (
@@ -228,9 +229,9 @@ export const GingerbreadCookiePreview: React.FC<{
       })}
     </div>
   );
-};
+});
 
-export const GingerbreadStudioView: React.FC<GingerbreadStudioViewProps> = ({
+export const GingerbreadStudioView: React.FC<GingerbreadStudioViewProps> = React.memo(({
   theme,
   event,
   participantKey,
@@ -257,7 +258,18 @@ export const GingerbreadStudioView: React.FC<GingerbreadStudioViewProps> = ({
   const [savedNotice, setSavedNotice] = useState(false);
   const boardRef = useRef<HTMLDivElement | null>(null);
   const dragSnapshotRef = useRef<GingerbreadDecorationItem[] | null>(null);
+  const dragElRef = useRef<HTMLButtonElement | null>(null);
+  const dragPosRef = useRef<{ x: number; y: number } | null>(null);
   const dragMovedRef = useRef(false);
+  const timersRef = useRef<number[]>([]);
+
+  useEffect(() => {
+    return () => {
+      timersRef.current.forEach((id) => window.clearTimeout(id));
+      timersRef.current = [];
+      endActiveInteraction('gingerbread');
+    };
+  }, []);
 
   const svgCount = useMemo(
     () => GINGERBREAD_DECORATIONS.filter((d) => d.category === 'svg').length,
@@ -329,26 +341,37 @@ export const GingerbreadStudioView: React.FC<GingerbreadStudioViewProps> = ({
     if (!draggingId || !boardRef.current) return;
     dragMovedRef.current = true;
     const rect = boardRef.current.getBoundingClientRect();
-    const x = Math.max(8, Math.min(92, ((e.clientX - rect.left) / rect.width) * 100));
-    const y = Math.max(8, Math.min(92, ((e.clientY - rect.top) / rect.height) * 100));
-    setDecorations((prev) =>
-      prev.map((d) =>
-        d.id === draggingId ? { ...d, x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 } : d
-      )
-    );
+    const x = Math.round(Math.max(8, Math.min(92, ((e.clientX - rect.left) / rect.width) * 100)) * 10) / 10;
+    const y = Math.round(Math.max(8, Math.min(92, ((e.clientY - rect.top) / rect.height) * 100)) * 10) / 10;
+    dragPosRef.current = { x, y };
+    if (dragElRef.current) {
+      dragElRef.current.style.left = `${x}%`;
+      dragElRef.current.style.top = `${y}%`;
+    }
   };
 
   const finishDragging = () => {
-    if (draggingId && dragMovedRef.current && dragSnapshotRef.current) {
-      const snapshot = dragSnapshotRef.current;
-      setUndoStack((prev) => [...prev.slice(-15), snapshot]);
-      setRedoStack([]);
+    if (draggingId && dragMovedRef.current && dragPosRef.current) {
+      const finalPos = dragPosRef.current;
+      const targetId = draggingId;
+      if (dragSnapshotRef.current) {
+        const snapshot = dragSnapshotRef.current;
+        setUndoStack((prev) => [...prev.slice(-15), snapshot]);
+        setRedoStack([]);
+      }
+      setDecorations((prev) =>
+        prev.map((d) => (d.id === targetId ? { ...d, x: finalPos.x, y: finalPos.y } : d))
+      );
     }
     dragSnapshotRef.current = null;
+    dragElRef.current = null;
+    dragPosRef.current = null;
     setDraggingId(null);
-    window.setTimeout(() => {
+    endActiveInteraction('gingerbread');
+    const t = window.setTimeout(() => {
       dragMovedRef.current = false;
     }, 0);
+    timersRef.current.push(t);
   };
 
   const adjustSelectedDecoration = (
@@ -369,7 +392,7 @@ export const GingerbreadStudioView: React.FC<GingerbreadStudioViewProps> = ({
   const handleUndo = () => {
     if (undoStack.length === 0) return;
     const previous = undoStack[undoStack.length - 1];
-    setRedoStack((r) => [...r, decorations]);
+    setRedoStack((r) => [...r.slice(-15), decorations]);
     setUndoStack((u) => u.slice(0, -1));
     setDecorations(previous);
     setSelectedId(null);
@@ -379,7 +402,7 @@ export const GingerbreadStudioView: React.FC<GingerbreadStudioViewProps> = ({
   const handleRedo = () => {
     if (redoStack.length === 0) return;
     const next = redoStack[redoStack.length - 1];
-    setUndoStack((u) => [...u, decorations]);
+    setUndoStack((u) => [...u.slice(-15), decorations]);
     setRedoStack((r) => r.slice(0, -1));
     setDecorations(next);
     setSelectedId(null);
@@ -410,13 +433,14 @@ export const GingerbreadStudioView: React.FC<GingerbreadStudioViewProps> = ({
       onSaved?.(saved);
       playOvenBellSound();
       setSavedNotice(true);
-      confetti({
+      void fireConfetti({
         particleCount: 65,
         spread: 70,
         origin: { y: 0.6 },
         colors: ['#f59e0b', '#fbbf24', '#ef4444', '#ffffff'],
       });
-      window.setTimeout(() => setSavedNotice(false), 3200);
+      const t = window.setTimeout(() => setSavedNotice(false), 3200);
+      timersRef.current.push(t);
     } finally {
       setSaving(false);
     }
@@ -523,8 +547,11 @@ export const GingerbreadStudioView: React.FC<GingerbreadStudioViewProps> = ({
                   }}
                   onPointerDown={(e) => {
                     e.stopPropagation();
+                    beginActiveInteraction('gingerbread');
                     setSelectedId(dec.id);
                     dragSnapshotRef.current = decorations;
+                    dragElRef.current = e.currentTarget;
+                    dragPosRef.current = { x: dec.x, y: dec.y };
                     dragMovedRef.current = false;
                     setDraggingId(dec.id);
                   }}
@@ -809,4 +836,4 @@ export const GingerbreadStudioView: React.FC<GingerbreadStudioViewProps> = ({
       </p>
     </div>
   );
-};
+});

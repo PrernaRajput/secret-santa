@@ -1,6 +1,6 @@
 import {lazy, Suspense, useCallback, useEffect, useRef, useState} from "react";
 import {AnimatePresence, motion} from "motion/react";
-import {BookOpen, Check, Home, MoreVertical, Shield, Sparkles, Users, Volume2, VolumeX} from "lucide-react";
+import {BookOpen, Check, Home, MoreVertical, Shield, SlidersHorizontal, Sparkles, Users, Volume2, VolumeX} from "lucide-react";
 import {
   AppStep,
   GenderCategory,
@@ -20,7 +20,7 @@ import {
 } from "./services/secretSantaService";
 import {generateSecureTokenHex, sha256Hex} from "./utils/crypto";
 import {playPopSound, setSoundMuted} from "./utils/sound";
-import {ErrorBoundary} from "./components/common/ErrorBoundary";
+import {ErrorBoundary, FeatureErrorBoundary} from "./components/common/ErrorBoundary";
 import {DesiSantaLoader} from "./components/loading/DesiSantaLoader";
 import {WorkshopScooterLoader} from "./components/loading/WorkshopScooterLoader";
 import {THEME_CONFIGS} from "./components/themes/ThemeConfig";
@@ -28,11 +28,22 @@ import {ThemeBackdrop} from "./components/themes/ThemeBackdrop";
 import {ThemeCarousel} from "./components/themes/ThemeCarousel";
 import {InvitationScreen} from "./features/invitation/InvitationScreen";
 import {ReturningParticipantCard} from "./features/invitation/ReturningParticipantCard";
-const StartScreen = lazy(() => import('./features/start/StartScreen').then(m => ({default: m.StartScreen})));
-const JoinQuestionScreen = lazy(() => import('./features/participation/JoinQuestionScreen').then(m => ({default: m.JoinQuestionScreen})));
-import {isAvatarId} from "./data/avatars";
-const AvatarScreen = lazy(() => import('./features/avatars/AvatarScreen').then(m => ({default: m.AvatarScreen})));
-const DetailsScreen = lazy(() => import('./features/onboarding/DetailsScreen').then(m => ({default: m.DetailsScreen})));
+import {getAvatarById, isAvatarId} from "./data/avatars";
+import {clearQueryCache} from "./utils/queryCache";
+import {scheduleIdlePrefetch} from "./utils/prefetch";
+import {
+  AnimationQualityPreference,
+  setAnimationQualityPreference,
+  useAnimationQuality,
+} from "./utils/performanceQuality";
+const loadStartScreen = () => import('./features/start/StartScreen').then(m => ({default: m.StartScreen}));
+const StartScreen = lazy(loadStartScreen);
+const loadJoinQuestionScreen = () => import('./features/participation/JoinQuestionScreen').then(m => ({default: m.JoinQuestionScreen}));
+const JoinQuestionScreen = lazy(loadJoinQuestionScreen);
+const loadAvatarScreen = () => import('./features/avatars/AvatarScreen').then(m => ({default: m.AvatarScreen}));
+const AvatarScreen = lazy(loadAvatarScreen);
+const loadDetailsScreen = () => import('./features/onboarding/DetailsScreen').then(m => ({default: m.DetailsScreen}));
+const DetailsScreen = lazy(loadDetailsScreen);
 const loadRevealHub = () => import("./features/countdown/CountdownAndRevealHub").then(module => ({default: module.CountdownAndRevealHub}));
 const CountdownAndRevealHub = lazy(loadRevealHub);
 const AdminDashboard = lazy(() => import("./features/admin/AdminDashboard").then(module => ({default: module.AdminDashboard})));
@@ -102,6 +113,27 @@ function readInitialTheme(): ThemeId {
   return "santa";
 }
 
+function resolveGenderFilter(
+  pref: GenderCategory | undefined,
+  avatarId: string,
+): GenderCategory {
+  if (pref === "female" || pref === "male" || pref === "neutral") {
+    return pref;
+  }
+  return getAvatarById(avatarId).category;
+}
+
+const QUALITY_OPTIONS: Array<{
+  id: AnimationQualityPreference;
+  label: string;
+  hint: string;
+}> = [
+  {id: "auto", label: "Auto", hint: "Adapts to your device"},
+  {id: "high", label: "High", hint: "Full snowfall & sparkles"},
+  {id: "balanced", label: "Balanced", hint: "Smooth everyday motion"},
+  {id: "low", label: "Low", hint: "Lightest battery & CPU"},
+];
+
 export default function App() {
   const [showLoader, setShowLoader] = useState(true);
   useEffect(() => {
@@ -122,19 +154,34 @@ export default function App() {
   const [hubTab, setHubTab] = useState<"home" | "workshop" | "handbook">("home");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const mobileNavRef = useRef<HTMLDivElement | null>(null);
+  const [qualityMenuOpen, setQualityMenuOpen] = useState(false);
+  const qualityMenuRef = useRef<HTMLDivElement | null>(null);
+  const themeSyncTimerRef = useRef<number | undefined>(undefined);
+  const animationQuality = useAnimationQuality();
 
   useEffect(() => {
-    if (!mobileNavOpen) return;
+    if (!mobileNavOpen && !qualityMenuOpen) return;
     const handlePointerDown = (event: MouseEvent | TouchEvent) => {
       if (
+        mobileNavOpen &&
         mobileNavRef.current &&
         !mobileNavRef.current.contains(event.target as Node)
       ) {
         setMobileNavOpen(false);
       }
+      if (
+        qualityMenuOpen &&
+        qualityMenuRef.current &&
+        !qualityMenuRef.current.contains(event.target as Node)
+      ) {
+        setQualityMenuOpen(false);
+      }
     };
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMobileNavOpen(false);
+      if (event.key === "Escape") {
+        setMobileNavOpen(false);
+        setQualityMenuOpen(false);
+      }
     };
     document.addEventListener("mousedown", handlePointerDown);
     document.addEventListener("touchstart", handlePointerDown);
@@ -144,11 +191,42 @@ export default function App() {
       document.removeEventListener("touchstart", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [mobileNavOpen]);
+  }, [mobileNavOpen, qualityMenuOpen]);
 
   useEffect(() => {
     setMobileNavOpen(false);
+    setQualityMenuOpen(false);
   }, [step]);
+
+  useEffect(() => {
+    return () => {
+      if (themeSyncTimerRef.current !== undefined) {
+        window.clearTimeout(themeSyncTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Smart idle prefetch: warm only the single next likely step chunk
+  useEffect(() => {
+    if (showLoader) return;
+    if (step === "invitation") {
+      return scheduleIdlePrefetch("start-screen", loadStartScreen);
+    }
+    if (step === "start") {
+      return scheduleIdlePrefetch("join-screen", loadJoinQuestionScreen);
+    }
+    if (step === "join") {
+      return scheduleIdlePrefetch("avatar-screen", loadAvatarScreen);
+    }
+    if (step === "avatar") {
+      return scheduleIdlePrefetch("details-screen", loadDetailsScreen);
+    }
+    if (step === "details" || step === "returning") {
+      return scheduleIdlePrefetch("reveal-hub", loadRevealHub);
+    }
+    return undefined;
+  }, [showLoader, step]);
+
   const [showAdmin, setShowAdmin] = useState(false);
   const [showMyGroups, setShowMyGroups] = useState(false);
   const [activeGroupId, setActiveGroupId] = useState<string>(
@@ -173,7 +251,7 @@ export default function App() {
 
   // Participant profile state
   const [selectedAvatarId, setSelectedAvatarId] = useState("santa-hat-girl");
-  const [genderFilter, setGenderFilter] = useState<GenderCategory>("all");
+  const [genderFilter, setGenderFilter] = useState<GenderCategory>("female");
   const [participant, setParticipant] = useState<ParticipantProfile | null>(
     null,
   );
@@ -189,21 +267,28 @@ export default function App() {
       } catch {
         // ignore
       }
+      if (themeSyncTimerRef.current !== undefined) {
+        window.clearTimeout(themeSyncTimerRef.current);
+        themeSyncTimerRef.current = undefined;
+      }
       if (participant && participantKey && isLiveFirestoreEvent) {
-        void saveParticipantProfile(participantKey, {
-          eventId: event.id,
-          invitationHash,
-          name: participant.name,
-          address: participant.address,
-          hobbies: participant.hobbies,
-          amazonWishlistUrl: participant.amazonWishlistUrl,
-          avatarId: participant.avatarId,
-          genderPreference: participant.genderPreference,
-          selectedTheme: nextTheme,
-          hasJoined: participant.hasJoined,
-        }).catch(() => {
-          // non-blocking theme preference sync
-        });
+        themeSyncTimerRef.current = window.setTimeout(() => {
+          themeSyncTimerRef.current = undefined;
+          void saveParticipantProfile(participantKey, {
+            eventId: event.id,
+            invitationHash,
+            name: participant.name,
+            address: participant.address,
+            hobbies: participant.hobbies,
+            amazonWishlistUrl: participant.amazonWishlistUrl,
+            avatarId: participant.avatarId,
+            genderPreference: participant.genderPreference,
+            selectedTheme: nextTheme,
+            hasJoined: participant.hasJoined,
+          }).catch(() => {
+            // non-blocking theme preference sync
+          });
+        }, 600);
       }
     },
     [
@@ -253,6 +338,7 @@ export default function App() {
   }, [activeGroupId]);
 
   const loadGroupSession = useCallback(async (targetGroupId: string) => {
+    clearQueryCache();
     setActiveGroupId(targetGroupId);
     setInviteError(null);
     const keyStore = groupSessionKeyStore(targetGroupId);
@@ -266,7 +352,9 @@ export default function App() {
         if (remoteProfile && remoteProfile.eventId === targetGroupId) {
           setParticipant(remoteProfile);
           setSelectedAvatarId(remoteProfile.avatarId);
-          setGenderFilter(remoteProfile.genderPreference);
+          setGenderFilter(
+            resolveGenderFilter(remoteProfile.genderPreference, remoteProfile.avatarId),
+          );
           setTheme(remoteProfile.selectedTheme);
           setInvitationHash(remoteProfile.invitationHash);
           setStep(remoteProfile.hasJoined ? "hub" : "start");
@@ -309,6 +397,7 @@ export default function App() {
   // Re-sync Golden Detective Crown cosmetic state if Admin resets guesses during pre-publish testing
   useEffect(() => {
     const onWorkshopReset = (evt: Event) => {
+      clearQueryCache();
       const detail = (evt as CustomEvent<{targets?: string[]}>).detail;
       if (!detail?.targets?.includes("guesses")) return;
       setParticipant((prev) => {
@@ -373,6 +462,7 @@ export default function App() {
         | {kind: "personal"; token: string}
         | {kind: "group"; slug: string; code: string},
     ) => {
+      clearQueryCache();
       if (parsed.kind === "group") {
         const res = await resolveGroupInviteLink(parsed.slug, parsed.code);
         if (!res.ok) {
@@ -489,7 +579,7 @@ export default function App() {
         if (restored) {
           setParticipant(restored);
           setSelectedAvatarId(restored.avatarId);
-          setGenderFilter(restored.genderPreference);
+          setGenderFilter(resolveGenderFilter(restored.genderPreference, restored.avatarId));
           setTheme(restored.selectedTheme);
           setInvitationHash(restored.invitationHash || claim.tokenHash);
           try {
@@ -612,7 +702,9 @@ export default function App() {
             if (mounted && resolvedProfile) {
               setParticipant(resolvedProfile);
               setSelectedAvatarId(resolvedProfile.avatarId);
-              setGenderFilter(resolvedProfile.genderPreference);
+              setGenderFilter(
+                resolveGenderFilter(resolvedProfile.genderPreference, resolvedProfile.avatarId),
+              );
               setTheme(resolvedProfile.selectedTheme);
               if (resolvedProfile.invitationHash) {
                 setInvitationHash(resolvedProfile.invitationHash);
@@ -642,7 +734,9 @@ export default function App() {
           if (remoteProfile && !remoteProfile.isSuspended) {
             setParticipant(remoteProfile);
             setSelectedAvatarId(remoteProfile.avatarId);
-            setGenderFilter(remoteProfile.genderPreference);
+            setGenderFilter(
+              resolveGenderFilter(remoteProfile.genderPreference, remoteProfile.avatarId),
+            );
             setTheme(remoteProfile.selectedTheme);
             setInvitationHash(remoteProfile.invitationHash);
             if (remoteProfile.hasJoined) {
@@ -763,6 +857,7 @@ export default function App() {
   };
 
   const handleSwitchInvitationSession = async () => {
+    clearQueryCache();
     try {
       await fetch("/api/auth/logout", {
         method: "POST",
@@ -1043,6 +1138,83 @@ export default function App() {
                 </motion.button>
               </div>
 
+              {/* Adaptive Animation Quality Selector */}
+              <div ref={qualityMenuRef} className='relative'>
+                <button
+                  type='button'
+                  onClick={() => {
+                    playPopSound();
+                    setQualityMenuOpen((prev) => !prev);
+                  }}
+                  aria-label='Animation quality settings'
+                  aria-haspopup='menu'
+                  aria-expanded={qualityMenuOpen}
+                  title={`Animation quality: ${animationQuality.preference}`}
+                  className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full backdrop-blur-md border flex items-center justify-center transition-colors cursor-pointer ${
+                    qualityMenuOpen
+                      ? "bg-white text-slate-900 border-white shadow-md"
+                      : "bg-black/35 hover:bg-black/50 border-white/25 text-white"
+                  }`}
+                >
+                  <SlidersHorizontal className='w-4 h-4' />
+                </button>
+
+                <AnimatePresence>
+                  {qualityMenuOpen && (
+                    <motion.div
+                      role='menu'
+                      aria-label='Animation Quality'
+                      initial={{opacity: 0, y: -8, scale: 0.96}}
+                      animate={{opacity: 1, y: 0, scale: 1}}
+                      exit={{opacity: 0, y: -6, scale: 0.96}}
+                      transition={{duration: 0.15, ease: "easeOut"}}
+                      className='absolute right-0 mt-2 w-56 max-w-[calc(100vw-2rem)] p-1.5 rounded-2xl bg-slate-950/92 backdrop-blur-xl border border-white/20 shadow-[0_18px_40px_rgba(0,0,0,0.55)] z-50 origin-top-right'
+                    >
+                      <p className='px-3 pt-1.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-white/60'>
+                        Animation Quality
+                      </p>
+                      {QUALITY_OPTIONS.map((opt) => {
+                        const selected = animationQuality.preference === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type='button'
+                            role='menuitemradio'
+                            aria-checked={selected}
+                            onClick={() => {
+                              playPopSound();
+                              setAnimationQualityPreference(opt.id);
+                              setQualityMenuOpen(false);
+                            }}
+                            className={`w-full min-h-[40px] px-3 py-1.5 rounded-xl text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                              selected
+                                ? "bg-white text-slate-900 shadow-sm"
+                                : "text-white/90 hover:bg-white/10"
+                            }`}
+                          >
+                            <span className='min-w-0'>
+                              <span className='block text-xs font-bold leading-tight'>
+                                {opt.label}
+                              </span>
+                              <span
+                                className={`block text-[10px] leading-tight ${
+                                  selected ? "text-slate-600" : "text-white/60"
+                                }`}
+                              >
+                                {opt.hint}
+                              </span>
+                            </span>
+                            {selected && (
+                              <Check className='w-3.5 h-3.5 shrink-0 text-emerald-600' />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+
               <button
                 type='button'
                 onClick={() => {
@@ -1288,47 +1460,62 @@ export default function App() {
 
       {/* The 1% Santa Secret — Full-Website Hidden Golden Christmas World Transformation */}
       {participant && goldenWorldActive && (
-        <Suspense key="GoldenWorldOverlay" fallback={<WorkshopScooterLoader variant="overlay" />}>
-          <GoldenWorldOverlay
-            active={goldenWorldActive}
-            participantName={participant.name}
-            participantAvatarId={participant.avatarId}
-            onDismiss={() => setGoldenWorldActive(false)}
-          />
-        </Suspense>
+        <FeatureErrorBoundary
+          featureName='Golden World'
+          onReset={() => setGoldenWorldActive(false)}
+        >
+          <Suspense key="GoldenWorldOverlay" fallback={<WorkshopScooterLoader variant="overlay" />}>
+            <GoldenWorldOverlay
+              active={goldenWorldActive}
+              participantName={participant.name}
+              participantAvatarId={participant.avatarId}
+              onDismiss={() => setGoldenWorldActive(false)}
+            />
+          </Suspense>
+        </FeatureErrorBoundary>
       )}
 
       {/* My Christmas Groups Multi-Group Switcher Modal */}
       {showMyGroups && (
-        <Suspense key="MyChristmasGroupsModal" fallback={<WorkshopScooterLoader variant="overlay" />}>
-          <MyChristmasGroupsModal
-            activeGroupId={activeGroupId}
-            savedGroups={savedGroups}
-            currentUserId={auth.currentUser?.uid || ""}
-            currentParticipantName={participant?.name || ""}
-            onSelectGroup={(groupId) => {
-              void loadGroupSession(groupId);
-            }}
-            onJoinViaParsedInvite={handleParsedInvite}
-            onGroupsChanged={() => setSavedGroups(readSavedParticipantGroups())}
-            onClose={() => setShowMyGroups(false)}
-          />
-        </Suspense>
+        <FeatureErrorBoundary
+          featureName='My Christmas Groups'
+          onReset={() => setShowMyGroups(false)}
+        >
+          <Suspense key="MyChristmasGroupsModal" fallback={<WorkshopScooterLoader variant="overlay" />}>
+            <MyChristmasGroupsModal
+              activeGroupId={activeGroupId}
+              savedGroups={savedGroups}
+              currentUserId={auth.currentUser?.uid || ""}
+              currentParticipantName={participant?.name || ""}
+              onSelectGroup={(groupId) => {
+                void loadGroupSession(groupId);
+              }}
+              onJoinViaParsedInvite={handleParsedInvite}
+              onGroupsChanged={() => setSavedGroups(readSavedParticipantGroups())}
+              onClose={() => setShowMyGroups(false)}
+            />
+          </Suspense>
+        </FeatureErrorBoundary>
       )}
 
       {/* Role-Aware Admin (Supreme Santa) & Organiser (Head Elf) Console Modal */}
       {showAdmin && (
-        <Suspense key="AdminDashboard" fallback={<WorkshopScooterLoader variant="overlay" />}>
-          <AdminDashboard
-            event={event}
-            isLiveEvent={isLiveFirestoreEvent}
-            onClose={() => setShowAdmin(false)}
-            onEventUpdated={refreshEvent}
-            onSelectActiveGroup={(groupId) => {
-              void loadGroupSession(groupId);
-            }}
-          />
-        </Suspense>
+        <FeatureErrorBoundary
+          featureName='Admin Console'
+          onReset={() => setShowAdmin(false)}
+        >
+          <Suspense key="AdminDashboard" fallback={<WorkshopScooterLoader variant="overlay" />}>
+            <AdminDashboard
+              event={event}
+              isLiveEvent={isLiveFirestoreEvent}
+              onClose={() => setShowAdmin(false)}
+              onEventUpdated={refreshEvent}
+              onSelectActiveGroup={(groupId) => {
+                void loadGroupSession(groupId);
+              }}
+            />
+          </Suspense>
+        </FeatureErrorBoundary>
       )}
     </ErrorBoundary>
   );

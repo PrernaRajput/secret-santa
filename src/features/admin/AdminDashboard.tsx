@@ -16,7 +16,6 @@ import {
   LogOut,
   Mail,
   RefreshCw,
-  ScrollText,
   Settings,
   ShieldCheck,
   Shuffle,
@@ -996,11 +995,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       label: "System Settings",
                       icon: Settings,
                     },
-                    {
-                      id: "audit-logs" as const,
-                      label: "Audit Logs",
-                      icon: ScrollText,
-                    },
                   ].map((tab) => {
                     const Icon = tab.icon;
                     const active = activeTab === tab.id;
@@ -1164,8 +1158,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               activeTab === "all-groups" ||
               activeTab === "users-roles" ||
               activeTab === "organiser-access" ||
-              activeTab === "system-settings" ||
-              activeTab === "audit-logs") && (
+              activeTab === "system-settings") && (
               <AdminGovernancePanels
                 actor={{
                   id: platformUser?.id || adminUser.uid,

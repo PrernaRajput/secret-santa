@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import confetti from 'canvas-confetti';
+import { fireConfetti } from '../../utils/confetti';
 import { Award, Clock, RotateCw, Sparkles } from 'lucide-react';
 import {
   DailyWheelSpinRecord,
@@ -53,11 +53,12 @@ export const SantasWheelView: React.FC<SantasWheelViewProps> = ({
   const [spinning, setSpinning] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const serverNowMs = serverNow.getTime();
   useEffect(() => {
     let active = true;
     Promise.all([
       fetchTodayWheelSpin(participantKey, dateKey, liveMode),
-      fetchRecentWheelSpins(participantKey, serverNow, event.timezone, liveMode),
+      fetchRecentWheelSpins(participantKey, new Date(serverNowMs), event.timezone, liveMode),
     ]).then(([today, recent]) => {
       if (!active) return;
       setTodaySpin(today);
@@ -67,7 +68,7 @@ export const SantasWheelView: React.FC<SantasWheelViewProps> = ({
     return () => {
       active = false;
     };
-  }, [participantKey, dateKey, serverNow, event.timezone, liveMode, onSpinComplete]);
+  }, [participantKey, dateKey, serverNowMs, event.timezone, liveMode, onSpinComplete]);
 
   const segmentAngle = 360 / WHEEL_PRIZES.length;
 
@@ -110,7 +111,7 @@ export const SantasWheelView: React.FC<SantasWheelViewProps> = ({
         setHistory(nextHistory);
         onSpinComplete?.(nextHistory);
         playChimeSound();
-        confetti({
+        void fireConfetti({
           particleCount: 75,
           spread: 75,
           origin: { y: 0.55 },

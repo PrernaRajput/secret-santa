@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
-import confetti from 'canvas-confetti';
+import { fireConfetti } from '../../utils/confetti';
 import { Calendar, Lock, Sparkles, X } from 'lucide-react';
 import {
   AdventDaySurprise,
@@ -104,7 +104,7 @@ export const AdventCalendarView: React.FC<AdventCalendarViewProps> = ({
       }
       playMagicSparkleSound();
       playChimeSound();
-      confetti({
+      void fireConfetti({
         particleCount: 55,
         spread: 65,
         origin: { y: 0.55 },

@@ -26,11 +26,51 @@ let snowGlobeDesiredActive = false;
 let isMutedGlobal = false;
 const muteListeners = new Set<(muted: boolean) => void>();
 
+let visibilityBound = false;
+
+function releaseAudioElement(audio: HTMLAudioElement | null): null {
+  if (!audio) return null;
+  try {
+    audio.pause();
+    audio.removeAttribute('src');
+    audio.load();
+  } catch {
+    // ignore cleanup errors in restricted environments
+  }
+  return null;
+}
+
+function ensureVisibilitySync(): void {
+  if (
+    visibilityBound ||
+    typeof document === 'undefined' ||
+    typeof document.addEventListener !== 'function'
+  ) {
+    return;
+  }
+  visibilityBound = true;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      loaderAudio?.pause();
+      snowGlobeAudio?.pause();
+      faaaahAudio?.pause();
+      christmasRevealAudio?.pause();
+      chocolateRevealAudio?.pause();
+      if (audioCtx && audioCtx.state === 'running' && typeof audioCtx.suspend === 'function') {
+        void audioCtx.suspend().catch(() => undefined);
+      }
+    } else if (snowGlobeDesiredActive && !isMutedGlobal && snowGlobeAudio) {
+      void snowGlobeAudio.play().catch(() => undefined);
+    }
+  });
+}
+
 function getFaaaahAudio(): HTMLAudioElement | null {
   if (typeof window === 'undefined' || typeof Audio === 'undefined') return null;
+  ensureVisibilitySync();
   if (!faaaahAudio) {
     faaaahAudio = new Audio(FAAAAH_AUDIO_URL);
-    faaaahAudio.preload = 'auto';
+    faaaahAudio.preload = 'none';
     faaaahAudio.volume = 0.95;
   }
   return faaaahAudio;
@@ -38,9 +78,10 @@ function getFaaaahAudio(): HTMLAudioElement | null {
 
 function getChristmasRevealAudio(): HTMLAudioElement | null {
   if (typeof window === 'undefined' || typeof Audio === 'undefined') return null;
+  ensureVisibilitySync();
   if (!christmasRevealAudio) {
     christmasRevealAudio = new Audio(CHRISTMAS_REVEAL_AUDIO_URL);
-    christmasRevealAudio.preload = 'auto';
+    christmasRevealAudio.preload = 'none';
     christmasRevealAudio.volume = 0.95;
   }
   return christmasRevealAudio;
@@ -48,9 +89,10 @@ function getChristmasRevealAudio(): HTMLAudioElement | null {
 
 function getChocolateRevealAudio(): HTMLAudioElement | null {
   if (typeof window === 'undefined' || typeof Audio === 'undefined') return null;
+  ensureVisibilitySync();
   if (!chocolateRevealAudio) {
     chocolateRevealAudio = new Audio(CHOCOLATE_REVEAL_AUDIO_URL);
-    chocolateRevealAudio.preload = 'auto';
+    chocolateRevealAudio.preload = 'none';
     chocolateRevealAudio.volume = 0.95;
   }
   return chocolateRevealAudio;
@@ -58,9 +100,10 @@ function getChocolateRevealAudio(): HTMLAudioElement | null {
 
 function getSnowGlobeAudio(): HTMLAudioElement | null {
   if (typeof window === 'undefined' || typeof Audio === 'undefined') return null;
+  ensureVisibilitySync();
   if (!snowGlobeAudio) {
     snowGlobeAudio = new Audio(SNOW_GLOBE_MUSIC_URL);
-    snowGlobeAudio.preload = 'auto';
+    snowGlobeAudio.preload = 'none';
     snowGlobeAudio.loop = true;
     snowGlobeAudio.volume = 0.45;
   }
@@ -93,7 +136,7 @@ export function setSoundMuted(muted: boolean) {
     if (snowGlobeAudio) {
       snowGlobeAudio.pause();
     }
-  } else if (snowGlobeDesiredActive) {
+  } else if (snowGlobeDesiredActive && !(typeof document !== 'undefined' && document.hidden)) {
     const bg = getSnowGlobeAudio();
     if (bg) {
       void bg.play().catch(() => {
@@ -110,9 +153,10 @@ export function getSoundMuted(): boolean {
 
 export async function startLoaderMusic(): Promise<boolean> {
   if (isMutedGlobal || typeof Audio === 'undefined' || document.hidden) return false;
+  ensureVisibilitySync();
   if (!loaderAudio) {
     loaderAudio = new Audio(loaderMusicUrl);
-    loaderAudio.preload = 'auto';
+    loaderAudio.preload = 'none';
     loaderAudio.loop = true;
     loaderAudio.volume = 0.35;
   }
@@ -130,16 +174,12 @@ export function pauseLoaderMusic(): void {
 }
 
 export function stopLoaderMusic(): void {
-  if (!loaderAudio) return;
-  loaderAudio.pause();
-  loaderAudio.removeAttribute('src');
-  loaderAudio.load();
-  loaderAudio = null;
+  loaderAudio = releaseAudioElement(loaderAudio);
 }
 
 export async function startSnowGlobeMusic(): Promise<boolean> {
   snowGlobeDesiredActive = true;
-  if (isMutedGlobal) return false;
+  if (isMutedGlobal || (typeof document !== 'undefined' && document.hidden)) return false;
   const audio = getSnowGlobeAudio();
   if (!audio) return false;
   try {
@@ -159,15 +199,13 @@ export function pauseSnowGlobeMusic(): void {
 
 export function stopSnowGlobeMusic(): void {
   snowGlobeDesiredActive = false;
-  if (snowGlobeAudio) {
-    snowGlobeAudio.pause();
-    snowGlobeAudio.currentTime = 0;
-  }
+  snowGlobeAudio = releaseAudioElement(snowGlobeAudio);
 }
 
 function getAudioContext(): AudioContext | null {
   if (isMutedGlobal || (typeof document !== 'undefined' && document.hidden)) return null;
   if (typeof window === 'undefined') return null;
+  ensureVisibilitySync();
   const Ctx =
     window.AudioContext ||
     (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -175,7 +213,7 @@ function getAudioContext(): AudioContext | null {
   if (!audioCtx) {
     audioCtx = new Ctx();
   }
-  if (audioCtx.state === 'suspended') {
+  if (audioCtx.state === 'suspended' && typeof audioCtx.resume === 'function') {
     void audioCtx.resume();
   }
   return audioCtx;

@@ -12,7 +12,6 @@ import {
   Lock,
   Plus,
   RefreshCw,
-  ScrollText,
   Settings,
   ShieldAlert,
   ShieldCheck,
@@ -28,7 +27,6 @@ import {
   GroupCurrency,
   GroupManagementGrant,
   GroupPermission,
-  PlatformAuditLog,
   PlatformConfig,
   PlatformRole,
   PlatformUser,
@@ -44,7 +42,6 @@ import {
   grantOrUpdateGroupManager,
   listAllGroupsAdmin,
   listGroupManagementGrants,
-  listPlatformAuditLogs,
   listPlatformUsers,
   promoteUserToOrganiser,
   registerOrPromoteUserByEmail,
@@ -65,8 +62,7 @@ export type GovernanceTabId =
   | 'all-groups'
   | 'users-roles'
   | 'organiser-access'
-  | 'system-settings'
-  | 'audit-logs';
+  | 'system-settings';
 
 interface AdminGovernancePanelsProps {
   actor: PlatformUser;
@@ -91,7 +87,6 @@ export const AdminGovernancePanels: React.FC<AdminGovernancePanelsProps> = ({
 }) => {
   const [users, setUsers] = useState<PlatformUser[]>([]);
   const [groups, setGroups] = useState<SantaGroup[]>([]);
-  const [auditLogs, setAuditLogs] = useState<PlatformAuditLog[]>([]);
   const [platformConfig, setPlatformConfig] = useState<PlatformConfig>(buildDefaultPlatformConfig);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -107,7 +102,7 @@ export const AdminGovernancePanels: React.FC<AdminGovernancePanelsProps> = ({
   const [transferGroup, setTransferGroup] = useState<SantaGroup | null>(null);
   const [transferNewOwnerId, setTransferNewOwnerId] = useState('');
 
-  // Break-Glass Audited Emergency Assignment Viewer
+  // Break-Glass Emergency Assignment Viewer
   const [breakGlassGroup, setBreakGlassGroup] = useState<SantaGroup | null>(null);
   const [breakGlassReason, setBreakGlassReason] = useState('');
   const [breakGlassRows, setBreakGlassRows] = useState<BreakGlassAssignmentRow[] | null>(null);
@@ -134,15 +129,13 @@ export const AdminGovernancePanels: React.FC<AdminGovernancePanelsProps> = ({
     setLoading(true);
     try {
       await ensureDefaultEventSyncedToGroup(actor).catch(() => null);
-      const [uList, gList, logs, cfg] = await Promise.all([
+      const [uList, gList, cfg] = await Promise.all([
         listPlatformUsers().catch(() => []),
         listAllGroupsAdmin().catch(() => []),
-        listPlatformAuditLogs().catch(() => []),
         fetchPlatformConfig().catch(() => buildDefaultPlatformConfig()),
       ]);
       setUsers(uList);
       setGroups(gList);
-      setAuditLogs(logs);
       setPlatformConfig(cfg);
       setAccessGroupId((prev) => {
         if (prev && gList.some((g) => g.id === prev)) return prev;
@@ -364,9 +357,8 @@ export const AdminGovernancePanels: React.FC<AdminGovernancePanelsProps> = ({
       playPopSound();
       onNotice({
         type: 'ok',
-        text: `Audited break-glass assignment inspection logged for "${breakGlassGroup.name}".`,
+        text: `Break-glass emergency inspection opened for "${breakGlassGroup.name}".`,
       });
-      void loadGovernanceData();
     } catch (err) {
       onNotice({
         type: 'err',
@@ -488,7 +480,7 @@ export const AdminGovernancePanels: React.FC<AdminGovernancePanelsProps> = ({
               { label: 'Total Groups', value: groups.length, sub: `${activeGroupsCount} active` },
               { label: 'Matched Exchanges', value: matchedGroupsCount, sub: 'Time-locked reveals' },
               { label: 'Head Elf Organisers', value: organiserCount, sub: `${adminCount} Supreme Santas` },
-              { label: 'Registered Accounts', value: users.length, sub: `${auditLogs.length} audit logs` },
+              { label: 'Registered Accounts', value: users.length, sub: `${users.filter((u) => u.status === 'ACTIVE').length} active` },
             ].map((kpi) => (
               <div
                 key={kpi.label}
@@ -530,7 +522,7 @@ export const AdminGovernancePanels: React.FC<AdminGovernancePanelsProps> = ({
             </div>
             <p className="text-xs text-slate-500 leading-relaxed">
               <Lock className="w-3.5 h-3.5 inline mr-1 text-emerald-700" />
-              Routine admin screens hide private Secret Santa identities, anonymous mailbox contents, and delivery addresses. When genuine emergency support is required, use the audited Break-Glass action inside All Groups.
+              Routine admin screens hide private Secret Santa identities, anonymous mailbox contents, and delivery addresses. When genuine emergency support is required, use the Break-Glass action inside All Groups.
             </p>
           </div>
         </div>
@@ -1254,54 +1246,6 @@ export const AdminGovernancePanels: React.FC<AdminGovernancePanelsProps> = ({
         </form>
       )}
 
-      {/* PLATFORM AUDIT LOGS */}
-      {activeSubTab === 'audit-logs' && (
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 font-bold text-sm text-slate-900">
-              <ScrollText className="w-4 h-4 text-slate-700" />
-              Immutable Platform Audit Logs ({auditLogs.length})
-            </div>
-            <button
-              type="button"
-              onClick={() => void loadGovernanceData()}
-              className="text-xs font-semibold text-slate-500 hover:text-slate-900 inline-flex items-center gap-1 cursor-pointer"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              Refresh
-            </button>
-          </div>
-
-          {auditLogs.length === 0 ? (
-            <p className="text-sm text-slate-500 py-4">No governance audit events recorded yet.</p>
-          ) : (
-            <div className="divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white overflow-hidden">
-              {auditLogs.map((log) => (
-                <div
-                  key={log.id}
-                  className={`px-4 py-3 text-xs flex flex-wrap items-start justify-between gap-2 ${
-                    log.action === 'BREAK_GLASS_ASSIGNMENT_VIEW' ? 'bg-amber-50/70' : ''
-                  }`}
-                >
-                  <div>
-                    <div className="font-bold text-slate-900">
-                      {log.action.replace(/_/g, ' ')} · {log.targetLabel}
-                    </div>
-                    {log.reason && <div className="text-slate-600 mt-0.5">{log.reason}</div>}
-                    <div className="text-[11px] text-slate-400 mt-0.5">
-                      Actor: {log.actorEmail} ({log.actorRole})
-                    </div>
-                  </div>
-                  <span className="text-[11px] text-slate-500 font-mono-tabular whitespace-nowrap">
-                    {log.createdAt.toLocaleString()}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
       {/* MODAL 1: PROMOTE TO HEAD ELF CONFIRMATION (EXACT UX COPY) */}
       {promoteTarget && (
         <div className="fixed inset-0 z-[60] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
@@ -1453,7 +1397,7 @@ export const AdminGovernancePanels: React.FC<AdminGovernancePanelsProps> = ({
                     Break-Glass Assignment Access
                   </h4>
                   <p className="text-xs text-slate-600 mt-0.5">
-                    Emergency Admin-only view for &ldquo;{breakGlassGroup.name}&rdquo;. Every access writes a permanent audit log entry.
+                    Emergency Admin-only read-only view for &ldquo;{breakGlassGroup.name}&rdquo;.
                   </p>
                 </div>
               </div>
@@ -1479,7 +1423,7 @@ export const AdminGovernancePanels: React.FC<AdminGovernancePanelsProps> = ({
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Mandatory Audit Justification (min 10 characters) *
+                    Support Justification (min 10 characters) *
                   </label>
                   <textarea
                     required
@@ -1506,14 +1450,14 @@ export const AdminGovernancePanels: React.FC<AdminGovernancePanelsProps> = ({
                     className="min-h-[40px] px-5 rounded-xl bg-amber-700 hover:bg-amber-600 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                   >
                     <Sparkles className="w-3.5 h-3.5" />
-                    Log Audit & Inspect
+                    Inspect Assignments
                   </button>
                 </div>
               </form>
             ) : (
               <div className="space-y-3">
                 <div className="text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
-                  Audit event logged (BREAK_GLASS_ASSIGNMENT_VIEW). Showing {breakGlassRows.length} assignment(s):
+                  Emergency inspection active. Showing {breakGlassRows.length} assignment(s):
                 </div>
                 <div className="divide-y divide-slate-200 rounded-xl border border-slate-200">
                   {breakGlassRows.map((row) => (

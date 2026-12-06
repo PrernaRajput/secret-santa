@@ -1,6 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { motion, useInView, useReducedMotion } from 'motion/react';
+import React, { useRef } from 'react';
+import { motion, useInView } from 'motion/react';
 import { ThemeId } from '../../types/secretSanta';
+import { useAnimationQuality } from '../../utils/performanceQuality';
 
 interface FestiveCharactersProps {
   theme: ThemeId;
@@ -12,7 +13,7 @@ interface FestiveCharactersProps {
  * Animated 3D-cartoon Santa & buddies topper that adapts expression and accessories
  * to each theme (Snowy Santa, Chocolate Wonderland, Desi Santa Dhamaka) and user actions.
  */
-export const FestiveCharacters: React.FC<FestiveCharactersProps> = ({
+export const FestiveCharacters: React.FC<FestiveCharactersProps> = React.memo(({
   theme,
   mood = 'happy',
   compact = false,
@@ -20,16 +21,14 @@ export const FestiveCharacters: React.FC<FestiveCharactersProps> = ({
   const isLaughing = mood === 'laughing';
   const rootRef = useRef<HTMLDivElement>(null);
   const inView = useInView(rootRef);
-  const reducedMotion = useReducedMotion();
-  const [visible, setVisible] = useState(() => !document.hidden);
-  useEffect(() => {
-    const sync = () => setVisible(!document.hidden);
-    document.addEventListener('visibilitychange', sync);
-    return () => document.removeEventListener('visibilitychange', sync);
-  }, []);
-  const animateDecorations = visible && inView && !reducedMotion;
+  const { resolved, reducedMotion, pageVisible } = useAnimationQuality();
   const isCelebrating = mood === 'celebrating';
   const isFainting = mood === 'fainting';
+  const animateDecorations =
+    pageVisible &&
+    inView &&
+    !reducedMotion &&
+    (resolved !== 'low' || isCelebrating || isLaughing || isFainting);
   const isDesi = theme === 'funny';
   const hasShades = isDesi || isLaughing;
 
@@ -37,7 +36,7 @@ export const FestiveCharacters: React.FC<FestiveCharactersProps> = ({
     <div
       ref={rootRef}
       className={`relative mx-auto flex items-end justify-center pointer-events-none select-none ${
-        compact ? 'h-24 w-64' : 'h-32 sm:h-36 w-72 sm:w-80'
+        compact ? 'h-24 w-64' : 'h-21 sm:h-36 w-72 sm:w-80'
       }`}
       aria-hidden="true"
     >
@@ -426,13 +425,15 @@ export const FestiveCharacters: React.FC<FestiveCharactersProps> = ({
       </motion.div>
     </div>
   );
-};
+});
+
+FestiveCharacters.displayName = 'FestiveCharacters';
 
 /**
  * Decorative top edge for cards: Melting chocolate drips (Chocolate),
  * snowy frosting cap (Santa), or festive Indian marigold & mango-leaf toran (Desi Funny).
  */
-export const ThemeCardTrim: React.FC<{ theme: ThemeId }> = ({ theme }) => {
+export const ThemeCardTrim: React.FC<{ theme: ThemeId }> = React.memo(({ theme }) => {
   if (theme === 'chocolate') {
     return (
       <svg
@@ -483,4 +484,6 @@ export const ThemeCardTrim: React.FC<{ theme: ThemeId }> = ({ theme }) => {
       ))}
     </svg>
   );
-};
+});
+
+ThemeCardTrim.displayName = 'ThemeCardTrim';

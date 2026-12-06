@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import confetti from 'canvas-confetti';
+import { fireConfetti } from '../../utils/confetti';
 import { SantaDeliveryNote } from '../../components/themes/SantaDeliveryNote';
 import {
   AlertCircle,
@@ -281,7 +281,7 @@ export const DeliveryTrackerView: React.FC<DeliveryTrackerViewProps> = ({
       setAck(res.record);
       setShowProblemForm(false);
       playChimeSound();
-      confetti({
+      void fireConfetti({
         particleCount: 90,
         spread: 75,
         origin: { y: 0.6 },
