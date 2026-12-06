@@ -44,6 +44,7 @@ import {
 } from "../../services/workshopService";
 import {WORKSHOP_DATA_RESET_EVENT} from "../../services/adminTestingResetService";
 import {SantaDeliveryNote} from "../../components/themes/SantaDeliveryNote";
+import {MatchingWaitingView} from "../../components/themes/MatchingWaitingView";
 import {DELIVERY_STAGES} from "../../data/workshopContent";
 import {playChimeSound, playPopSound} from "../../utils/sound";
 import {
@@ -190,7 +191,6 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = React
   const [goldenEnvelopeOpenedOnHome, setGoldenEnvelopeOpenedOnHome] = useState(
     Boolean(participant.hasGoldenDetectiveCrown),
   );
-  const [loadingMatch, setLoadingMatch] = useState(false);
   const [gifteeNotInMatch, setGifteeNotInMatch] = useState(false);
   const [matchRetryTick, setMatchRetryTick] = useState(0);
   const [previewResetTick, setPreviewResetTick] = useState(0);
@@ -321,12 +321,11 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = React
   const matchedAtMs = event.matchedAt ? event.matchedAt.getTime() : 0;
 
   // Fetch giftee match from Firestore once gifteeRevealAt arrives
-  // Retries with bounded backoff when client clock is slightly ahead of server time
+  // Automatically re-checks with bounded backoff & gentle background polling so no manual refresh button is needed
   useEffect(() => {
     if (!isLiveFirestoreEvent || !event.isMatched) {
       setGifteeMatch(null);
       setGifteeNotInMatch(false);
-      setLoadingMatch(false);
       return;
     }
     if (!gifteeTimer.expired) return;
@@ -335,10 +334,19 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = React
     let retryTimer: number | undefined;
     let attempt = 0;
 
+    const scheduleRetry = () => {
+      if (!active || document.hidden) return;
+      attempt += 1;
+      const delayMs = attempt <= 3 ? 2000 : attempt <= 6 ? 4000 : 15000;
+      window.clearTimeout(retryTimer);
+      retryTimer = window.setTimeout(() => {
+        void loadMatch();
+      }, delayMs);
+    };
+
     const loadMatch = async () => {
       if (!active) return;
       if (attempt === 0) {
-        setLoadingMatch(true);
         setGifteeNotInMatch(false);
       }
       try {
@@ -347,32 +355,32 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = React
         if (!res.locked && res.match) {
           setGifteeMatch(res.match);
           setGifteeNotInMatch(false);
-          setLoadingMatch(false);
           return;
         }
         if (res.notInMatch) {
           setGifteeMatch(null);
           setGifteeNotInMatch(true);
-          setLoadingMatch(false);
           return;
         }
-        if (res.locked && attempt < 6) {
-          attempt += 1;
-          const delayMs = attempt <= 3 ? 2000 : 4000;
-          retryTimer = window.setTimeout(() => {
-            void loadMatch();
-          }, delayMs);
-          return;
+        if (res.locked) {
+          scheduleRetry();
         }
-        setLoadingMatch(false);
       } catch {
-        if (active) setLoadingMatch(false);
+        scheduleRetry();
       }
     };
 
+    const onVisibilityChange = () => {
+      if (!document.hidden && active) {
+        void loadMatch();
+      }
+    };
+
+    document.addEventListener("visibilitychange", onVisibilityChange);
     void loadMatch();
     return () => {
       active = false;
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       if (retryTimer !== undefined) window.clearTimeout(retryTimer);
     };
   }, [
@@ -385,7 +393,7 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = React
     matchRetryTick,
   ]);
 
-  // Fetch Secret Santa identity once santaIdentityRevealAt arrives
+  // Fetch Secret Santa identity once santaIdentityRevealAt arrives (auto-syncs without manual refresh)
   useEffect(() => {
     if (!isLiveFirestoreEvent || !event.isMatched) {
       setSantaReveal(null);
@@ -396,6 +404,16 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = React
     let active = true;
     let retryTimer: number | undefined;
     let attempt = 0;
+
+    const scheduleRetry = () => {
+      if (!active || document.hidden) return;
+      attempt += 1;
+      const delayMs = attempt <= 3 ? 2000 : attempt <= 6 ? 4000 : 15000;
+      window.clearTimeout(retryTimer);
+      retryTimer = window.setTimeout(() => {
+        void loadReveal();
+      }, delayMs);
+    };
 
     const loadReveal = async () => {
       if (!active) return;
@@ -410,21 +428,25 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = React
           setSantaReveal(null);
           return;
         }
-        if (res.locked && attempt < 6) {
-          attempt += 1;
-          const delayMs = attempt <= 3 ? 2000 : 4000;
-          retryTimer = window.setTimeout(() => {
-            void loadReveal();
-          }, delayMs);
+        if (res.locked) {
+          scheduleRetry();
         }
       } catch {
-        // ignore transient errors
+        scheduleRetry();
       }
     };
 
+    const onVisibilityChange = () => {
+      if (!document.hidden && active) {
+        void loadReveal();
+      }
+    };
+
+    document.addEventListener("visibilitychange", onVisibilityChange);
     void loadReveal();
     return () => {
       active = false;
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       if (retryTimer !== undefined) window.clearTimeout(retryTimer);
     };
   }, [
@@ -802,14 +824,7 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = React
                       </p>
                     </div>
 
-                    {loadingMatch ? (
-                      <div className='py-8 flex flex-col items-center gap-2'>
-                        <RefreshCw className='w-5 h-5 animate-spin text-rose-600' />
-                        <p className={`text-sm font-medium ${cfg.mutedText}`}>
-                          Unlocking your giftee match from Santa&apos;s vault...
-                        </p>
-                      </div>
-                    ) : activeGiftee ? (
+                    {activeGiftee ? (
                       <FeatureErrorBoundary featureName='Scratch Reveal Card'>
                         <Suspense
                           fallback={
@@ -844,24 +859,12 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = React
                         </Suspense>
                       </FeatureErrorBoundary>
                     ) : (
-                      <div className='rounded-2xl bg-amber-50 border border-amber-200 p-5 text-sm text-amber-950 space-y-3'>
-                        <p>
-                          {gifteeNotInMatch
-                            ? "Your profile was not included in the current matching round. Ask the organizer to verify your registration or re-run matching."
-                            : "Your giftee reveal is syncing with the official reveal clock. Tap below to check again."}
-                        </p>
-                        <button
-                          type='button'
-                          onClick={() => {
-                            playPopSound();
-                            setMatchRetryTick((n) => n + 1);
-                          }}
-                          className='min-h-[38px] px-4 py-1.5 rounded-full bg-amber-900 hover:bg-amber-800 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer'
-                        >
-                          <RefreshCw className='w-3.5 h-3.5' />
-                          Check Again
-                        </button>
-                      </div>
+                      <MatchingWaitingView
+                        theme={theme}
+                        variant={
+                          gifteeNotInMatch ? "not-in-match" : "giftee-syncing"
+                        }
+                      />
                     )}
 
                     {/* Gift Sending Deadline Countdown Banner */}
@@ -1010,23 +1013,10 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = React
                         </Suspense>
                       </FeatureErrorBoundary>
                     ) : (
-                      <div className='rounded-2xl bg-amber-50 border border-amber-200 p-5 text-sm text-amber-950 space-y-3'>
-                        <p>
-                          Your Secret Santa identity is syncing or waiting for
-                          the organizer to run matching.
-                        </p>
-                        <button
-                          type='button'
-                          onClick={() => {
-                            playPopSound();
-                            setMatchRetryTick((n) => n + 1);
-                          }}
-                          className='min-h-[38px] px-4 py-1.5 rounded-full bg-amber-900 hover:bg-amber-800 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer'
-                        >
-                          <RefreshCw className='w-3.5 h-3.5' />
-                          Check Again
-                        </button>
-                      </div>
+                      <MatchingWaitingView
+                        theme={theme}
+                        variant='santa-waiting'
+                      />
                     )}
 
                     {activeGiftee && previewStage === "live" && (
@@ -1084,77 +1074,84 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> = React
                     )}
                   </div>
                 ) : (
-                  /* STAGE 1: YOU'RE IN! COUNTDOWN TO GIFTEE REVEAL */
+                  /* STAGE 1: YOU'RE IN! COUNTDOWN TO GIFTEE REVEAL (OR WAITING FOR ORGANIZER MATCHING) */
                   <div className='space-y-6 text-center'>
-                    <div className='space-y-1.5'>
-                      <h1
-                        className={`font-display text-4xl sm:text-5xl font-bold ${cfg.cardText}`}
-                      >
-                        You&apos;re in! 🎉
-                      </h1>
-                      <p
-                        className={`text-sm sm:text-base font-medium ${cfg.mutedText}`}
-                      >
-                        {gifteeTimer.expired && !event.isMatched
-                          ? "Reveal time has arrived! Waiting for the organizer to run matching..."
-                          : "Santa is secretly working on your surprise..."}
-                      </p>
-                    </div>
-
-                    {/* Target Reveal Date */}
-                    <div className='space-y-3'>
-                      <div className='inline-flex items-center gap-2 px-4 py-2 rounded-full bg-indigo-950 text-amber-200 text-xs sm:text-sm font-semibold shadow-sm'>
-                        <Calendar className='w-4 h-4 text-amber-300' />
-                        <span>Giftee Reveal: {gifteeDateLabel}</span>
-                      </div>
-
-                      <LiveCountdownBlocks
-                        targetMs={gifteeTargetMs}
-                        targetLabel='Reveal Time'
+                    {gifteeTimer.expired && !event.isMatched ? (
+                      <MatchingWaitingView
                         theme={theme}
+                        variant='waiting-match'
                       />
-                    </div>
+                    ) : (
+                      <>
+                        <div className='space-y-1.5'>
+                          <h1
+                            className={`font-display text-4xl sm:text-5xl font-bold ${cfg.cardText}`}
+                          >
+                            You&apos;re in! 🎉
+                          </h1>
+                          <p
+                            className={`text-sm sm:text-base font-medium ${cfg.mutedText}`}
+                          >
+                            Santa is secretly working on your surprise...
+                          </p>
+                        </div>
 
-                    {/* Animated Gift Exchange Ring Visual */}
-                    <div className='py-2 flex items-center justify-center gap-4 sm:gap-7'>
-                      <motion.div
-                        animate={
-                          reducedMotion || animQuality === "low"
-                            ? undefined
-                            : {y: [0, -6, 0]}
-                        }
-                        transition={{repeat: Infinity, duration: 2.8}}
-                        className='rounded-2xl bg-white/80 p-1.5 shadow-md'
-                      >
-                        <AvatarGraphic
-                          avatarId={participant.avatarId}
-                          size={56}
-                          hasGoldenCrown={Boolean(
-                            participant.hasGoldenDetectiveCrown,
-                          )}
-                        />
-                      </motion.div>
+                        {/* Target Reveal Date */}
+                        <div className='space-y-3'>
+                          <div className='inline-flex items-center gap-2 px-4 py-2 rounded-full bg-indigo-950 text-amber-200 text-xs sm:text-sm font-semibold shadow-sm'>
+                            <Calendar className='w-4 h-4 text-amber-300' />
+                            <span>Giftee Reveal: {gifteeDateLabel}</span>
+                          </div>
 
-                      <motion.div
-                        animate={{rotate: [0, -8, 8, 0], scale: [1, 1.08, 1]}}
-                        transition={{repeat: Infinity, duration: 2.2}}
-                        className='w-16 h-16 rounded-2xl bg-gradient-to-b from-rose-500 to-rose-700 text-white shadow-xl flex items-center justify-center text-3xl border-2 border-amber-300'
-                      >
-                        🎁
-                      </motion.div>
+                          <LiveCountdownBlocks
+                            targetMs={gifteeTargetMs}
+                            targetLabel='Reveal Time'
+                            theme={theme}
+                          />
+                        </div>
 
-                      <motion.div
-                        animate={{y: [0, 6, 0]}}
-                        transition={{
-                          repeat: Infinity,
-                          duration: 2.8,
-                          delay: 0.4,
-                        }}
-                        className='w-[68px] h-[68px] rounded-2xl bg-gradient-to-br from-amber-200 to-rose-200 border-2 border-white shadow-md flex items-center justify-center font-display text-3xl font-bold text-rose-700'
-                      >
-                        ?
-                      </motion.div>
-                    </div>
+                        {/* Animated Gift Exchange Ring Visual */}
+                        <div className='py-2 flex items-center justify-center gap-4 sm:gap-7'>
+                          <motion.div
+                            animate={
+                              reducedMotion || animQuality === "low"
+                                ? undefined
+                                : {y: [0, -6, 0]}
+                            }
+                            transition={{repeat: Infinity, duration: 2.8}}
+                            className='rounded-2xl bg-white/80 p-1.5 shadow-md'
+                          >
+                            <AvatarGraphic
+                              avatarId={participant.avatarId}
+                              size={56}
+                              hasGoldenCrown={Boolean(
+                                participant.hasGoldenDetectiveCrown,
+                              )}
+                            />
+                          </motion.div>
+
+                          <motion.div
+                            animate={{rotate: [0, -8, 8, 0], scale: [1, 1.08, 1]}}
+                            transition={{repeat: Infinity, duration: 2.2}}
+                            className='w-16 h-16 rounded-2xl bg-gradient-to-b from-rose-500 to-rose-700 text-white shadow-xl flex items-center justify-center text-3xl border-2 border-amber-300'
+                          >
+                            🎁
+                          </motion.div>
+
+                          <motion.div
+                            animate={{y: [0, 6, 0]}}
+                            transition={{
+                              repeat: Infinity,
+                              duration: 2.8,
+                              delay: 0.4,
+                            }}
+                            className='w-[68px] h-[68px] rounded-2xl bg-gradient-to-br from-amber-200 to-rose-200 border-2 border-white shadow-md flex items-center justify-center font-display text-3xl font-bold text-rose-700'
+                          >
+                            ?
+                          </motion.div>
+                        </div>
+                      </>
+                    )}
 
                     {/* Upcoming Schedule Timeline */}
                     <div className='rounded-2xl bg-black/5 px-4 py-3 text-xs text-left space-y-1.5'>

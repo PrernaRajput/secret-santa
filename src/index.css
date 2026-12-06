@@ -375,3 +375,39 @@ html[data-anim-quality="low"] .globe-ornament-float {
 .avatar-option:focus-visible,.avatar-category:focus-visible,.avatar-save:focus-visible { outline: 3px solid #562490; outline-offset: 5px; }
 @media(max-width: 420px) { .avatar-grid { gap: 20px 9px; }.avatar-screen { padding-inline: 13px; border-radius: 28px; }.avatar-option-check { width: 25px; height: 25px; border-width: 2px; }.avatar-categories { gap: 5px; }.avatar-category { gap: 3px; }.avatar-category svg { width: 18px; }.avatar-option-name { font-size: 9px; } }
 @media(prefers-reduced-motion: reduce) { .avatar-screen *, .avatar-screen { scroll-behavior: auto; transition: none !important; } }
+
+/* Lightweight compositor-only motion for themed matching waiting plaques */
+@keyframes waiting-ring-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes waiting-center-bob {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(0, -3px, 0) scale(1.04);
+  }
+}
+
+.waiting-ring-spin {
+  animation: waiting-ring-spin 4.6s linear infinite;
+  transform-origin: center;
+}
+
+.waiting-center-bob {
+  animation: waiting-center-bob 2.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .waiting-ring-spin,
+  .waiting-center-bob {
+    animation: none !important;
+  }
+}
+
