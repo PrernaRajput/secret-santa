@@ -337,6 +337,16 @@ html[data-anim-quality="low"] .globe-ornament-float {
 .avatar-save-area { margin-top: 27px; }.avatar-selected-preview { display: flex; justify-content: center; gap: 10px; align-items: center; margin-bottom: 18px; font-size: 13px; }
 .avatar-save { position: relative; display: flex; gap: 10px; align-items: center; justify-content: center; width: 100%; min-height: 68px; border: 3px solid #ffb2bf; border-radius: 34px; background: linear-gradient(#ff728d,#fa2445 35%,#db0020 70%,#ed2038); color: white; font-family: var(--font-display); font-size: clamp(25px,4vw,34px); font-weight: 900; text-shadow: 0 3px #9b133c; box-shadow: inset 0 5px 8px #fff8, inset 0 -6px 4px #b80031, 0 5px 0 #f8a04b, 0 9px 16px #ba2a6955; cursor: pointer; }
 .avatar-save:disabled { cursor: default; }
+
+/* Shared mobile sizing for primary actions across all three themes. */
+@media (width < 40rem) {
+  button:is(.btn-3d-red, .btn-3d-green, .btn-3d-choco, .btn-3d-chaos, .snow-button, .avatar-save) {
+    min-height: 44px;
+    font-size: 14px;
+    line-height: 20px;
+    padding-block: 10px;
+  }
+}
 /* Shared melting snow cap for main action buttons; purely decorative. */
 :is(.btn-3d-red, .btn-3d-green, .btn-3d-choco, .btn-3d-chaos, .snow-button) {
   position: relative;

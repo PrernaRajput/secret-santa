@@ -250,7 +250,7 @@ export const InvitationScreen: React.FC<InvitationScreenProps> = ({
             </motion.div>
           </div>
 
-          <h1 className='font-display text-3xl sm:text-4xl font-bold text-center tracking-tight text-[#5e3824] mt-3'>
+          <h1 className='font-display text-[24px] sm:text-4xl font-bold text-center tracking-tight text-[#5e3824] mt-3'>
             You&apos;ve been secretly invited!
           </h1>
 
@@ -312,7 +312,7 @@ export const InvitationScreen: React.FC<InvitationScreenProps> = ({
             whileTap={{scale: 0.985}}
             disabled={phase !== "idle"}
             onClick={handleUnwrap}
-            className='snow-button w-full min-h-[56px] rounded-2xl bg-[#a9333a] hover:bg-[#bc3941] text-white font-semibold text-base sm:text-lg shadow-[0_12px_30px_rgba(169,51,58,0.45)] transition-colors cursor-pointer disabled:opacity-80 flex items-center justify-center gap-2'
+            className='snow-button w-full min-h-[44px] sm:min-h-[56px] rounded-2xl bg-[#a9333a] hover:bg-[#bc3941] text-white font-semibold text-sm sm:text-lg shadow-[0_12px_30px_rgba(169,51,58,0.45)] transition-colors cursor-pointer disabled:opacity-80 flex items-center justify-center gap-2'
           >
             {phase === "idle"
               ? "Unwrap my invitation 🎁"
