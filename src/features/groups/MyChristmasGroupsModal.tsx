@@ -1,3 +1,5 @@
+import {collection, query, where, onSnapshot} from 'firebase/firestore';
+import {auth, db} from '../../services/firebase';
 import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import {
@@ -6,6 +8,7 @@ import {
   ExternalLink,
   Link2,
   LogOut,
+  LockKeyhole,
   Send,
   Sparkles,
   Users,
@@ -52,6 +55,8 @@ export const MyChristmasGroupsModal: React.FC<MyChristmasGroupsModalProps> = ({
   onClose,
 }) => {
   const [tab, setTab] = useState<'my-groups' | 'discover' | 'join-link'>('my-groups');
+  const [requestStates, setRequestStates] = useState<Record<string, string>>({});
+  const requestUserId = auth.currentUser?.uid || currentUserId;
   const [discoverable, setDiscoverable] = useState<SantaGroup[]>([]);
   const [loadingDiscover, setLoadingDiscover] = useState(false);
   const [inviteInput, setInviteInput] = useState('');
@@ -63,16 +68,43 @@ export const MyChristmasGroupsModal: React.FC<MyChristmasGroupsModalProps> = ({
   const [reqName, setReqName] = useState(currentParticipantName);
   const [reqEmail, setReqEmail] = useState('');
   const [reqNote, setReqNote] = useState('');
+  const firstGroupId = [...savedGroups].sort((a, b) =>
+    a.joinedAt.getTime() - b.joinedAt.getTime() || a.groupId.localeCompare(b.groupId)
+  )[0]?.groupId;
 
   useEffect(() => {
     if (tab !== 'discover') return;
     setLoadingDiscover(true);
-    listDiscoverableGroups()
-      .then(setDiscoverable)
-      .finally(() => setLoadingDiscover(false));
-  }, [tab]);
+    let cancelled = false;
+    Promise.all([listDiscoverableGroups(), Promise.all(savedGroups.map(g => fetchSantaGroup(g.groupId)))])
+      .then(([publicGroups, joinedGroups]) => {
+        if (cancelled) return;
+        const groups = new Map(publicGroups.map(g => [g.id, g]));
+        joinedGroups.forEach(g => { if (g) groups.set(g.id, g); });
+        setDiscoverable([...groups.values()]);
+      })
+      .catch(() => { if (!cancelled) setFeedback({type: 'err', text: 'Could not load groups. Please try again.'}); })
+      .finally(() => { if (!cancelled) setLoadingDiscover(false); });
+    return () => { cancelled = true; };
+  }, [tab, savedGroups]);
+
+  useEffect(() => {
+    if (tab !== 'discover' || !requestUserId) return;
+    setRequestStates({});
+    const stops = discoverable.map(group => onSnapshot(
+      query(collection(db, 'groups', group.id, 'joinRequests'), where('userId', '==', requestUserId)),
+      snapshot => {
+        const statuses = snapshot.docs.map(d => d.data().status);
+        const status = statuses.includes('approved') ? 'approved' : statuses.includes('pending') ? 'pending' : 'ready';
+        setRequestStates(prev => ({...prev, [group.id]: status}));
+      },
+      () => setRequestStates(prev => ({...prev, [group.id]: 'error'})),
+    ));
+    return () => stops.forEach(stop => stop());
+  }, [tab, discoverable, requestUserId]);
 
   const handleLeave = async (summary: ParticipantGroupSummary) => {
+    if (summary.groupId === firstGroupId) return;
     setBusy(true);
     setFeedback(null);
     try {
@@ -145,11 +177,12 @@ export const MyChristmasGroupsModal: React.FC<MyChristmasGroupsModalProps> = ({
     try {
       await submitGroupJoinRequest({
         groupId: requestGroup.id,
-        userId: currentUserId,
+        userId: requestUserId,
         requesterName: reqName,
         requesterEmail: reqEmail,
         note: reqNote,
       });
+      setRequestStates(prev => ({...prev, [requestGroup.id]: 'pending'}));
       playPopSound();
       setFeedback({
         type: 'ok',
@@ -283,9 +316,15 @@ export const MyChristmasGroupsModal: React.FC<MyChristmasGroupsModalProps> = ({
                       }`}
                     >
                       <div className="space-y-1">
-                        <div className="font-display font-bold text-base text-slate-900 flex items-center gap-2">
+                        <div className="font-display font-bold text-base text-slate-900 flex flex-wrap items-center gap-2">
                           <span>{THEME_EMOJI[g.theme]}</span>
                           <span>{g.name}</span>
+                          {g.groupId === firstGroupId && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-1 text-[11px] font-sans font-semibold text-indigo-700">
+                              <LockKeyhole className="h-3 w-3" aria-hidden="true" />
+                              Your first group
+                            </span>
+                          )}
                           {isActive && (
                             <span className="text-[11px] font-bold text-rose-700 bg-rose-100 px-2 py-0.5 rounded-md">
                               Current
@@ -297,6 +336,11 @@ export const MyChristmasGroupsModal: React.FC<MyChristmasGroupsModalProps> = ({
                           <span>·</span>
                           <span>Joined as {g.participantName}</span>
                         </div>
+                        {g.groupId === firstGroupId && (
+                          <p id={`first-group-help-${g.groupId}`} className="pt-1 text-xs leading-relaxed text-slate-600">
+                            Your first group stays linked to your profile. Contact the organiser if you need to leave.
+                          </p>
+                        )}
                       </div>
 
                       <div className="flex items-center gap-2">
@@ -316,9 +360,10 @@ export const MyChristmasGroupsModal: React.FC<MyChristmasGroupsModalProps> = ({
                         )}
                         <button
                           type="button"
-                          disabled={busy}
+                          disabled={busy || g.groupId === firstGroupId}
+                          aria-describedby={g.groupId === firstGroupId ? `first-group-help-${g.groupId}` : undefined}
                           onClick={() => void handleLeave(g)}
-                          className="min-h-[36px] px-3 rounded-xl border border-slate-200 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 text-slate-600 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                          className="min-h-[36px] px-3 rounded-xl border border-slate-200 enabled:hover:bg-rose-50 enabled:hover:text-rose-700 enabled:hover:border-rose-200 text-slate-600 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                         >
                           <LogOut className="w-3.5 h-3.5" />
                           Leave
@@ -363,17 +408,19 @@ export const MyChristmasGroupsModal: React.FC<MyChristmasGroupsModalProps> = ({
                         {getParticipantGroupStatusLabel(grp)}
                       </div>
                     </div>
-                    <button
+                    {savedGroups.some(g => g.groupId === grp.id) ? (
+                      <span className="text-xs font-bold text-emerald-700">Already joined</span>
+                    ) : <button
                       type="button"
-                      disabled={grp.status !== 'REGISTRATION_OPEN'}
+                      disabled={busy || !requestUserId || requestStates[grp.id] !== 'ready' || grp.status !== 'REGISTRATION_OPEN'}
                       onClick={() => {
                         setRequestGroup(grp);
                         setReqName(currentParticipantName);
                       }}
                       className="min-h-[38px] px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold cursor-pointer disabled:opacity-45"
                     >
-                      {grp.status === 'REGISTRATION_OPEN' ? 'Request to Join' : 'Closed'}
-                    </button>
+                      {requestStates[grp.id] === 'pending' ? 'Request pending' : requestStates[grp.id] === 'approved' ? 'Request approved' : requestStates[grp.id] === 'error' ? 'Unable to check request' : !requestStates[grp.id] ? 'Checking request…' : grp.status === 'REGISTRATION_OPEN' ? 'Request to Join' : 'Closed'}
+                    </button>}
                   </div>
                 ))
               )}

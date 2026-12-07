@@ -260,6 +260,21 @@ export async function saveAdminEventConfig(
   adminUid: string,
   config: AdminEventConfigInput
 ): Promise<void> {
+  const schedule = [
+    ['Registration Deadline', config.registrationDeadline],
+    ['Giftee Reveal Time', config.gifteeRevealAt],
+    ['Send Gifts Before Deadline', config.giftDeadline],
+    ['Secret Santa Identity Reveal', config.santaIdentityRevealAt],
+  ] as const;
+  for (let i = 0; i < schedule.length; i++) {
+    const [label, date] = schedule[i];
+    if (!Number.isFinite(date.getTime())) {
+      throw new Error(`Enter a valid date and time for ${label}.`);
+    }
+    if (i > 0 && date.getTime() <= schedule[i - 1][1].getTime()) {
+      throw new Error(`${label} must be later than ${schedule[i - 1][0]}.`);
+    }
+  }
   const eventId = config.eventId || DEFAULT_EVENT_ID;
   const path = `events/${eventId}`;
   const defaults = buildDefaultEventTemplate();

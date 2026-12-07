@@ -1504,7 +1504,7 @@ export default function App() {
           featureName='Admin Console'
           onReset={() => setShowAdmin(false)}
         >
-          <Suspense key="AdminDashboard" fallback={<WorkshopScooterLoader variant="overlay" />}>
+          <Suspense key="AdminDashboard" fallback={<div role="status" aria-label="Loading admin panel" className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50"><Sparkles className="w-5 h-5 mx-auto mb-2 animate-spin text-amber-500" /></div>}>
             <AdminDashboard
               event={event}
               isLiveEvent={isLiveFirestoreEvent}

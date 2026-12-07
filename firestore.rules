@@ -165,6 +165,7 @@ service cloud.firestore {
         && (!('currencyCode' in budget) || budget.currencyCode in ['INR', 'USD', 'GBP'])
         && budget.minAmount is int && budget.minAmount >= 0 && budget.minAmount <= 1000000
         && budget.maxAmount is int && budget.maxAmount >= budget.minAmount && budget.maxAmount <= 1000000
+        && (budget.mode != 'range' || budget.maxAmount > budget.minAmount)
         && isValidOptionalString(budget.announcement, 240);
     }
 
@@ -406,6 +407,9 @@ service cloud.firestore {
         && data.gifteeRevealAt is timestamp
         && data.giftDeadline is timestamp
         && data.santaIdentityRevealAt is timestamp
+        && data.registrationDeadline < data.gifteeRevealAt
+        && data.gifteeRevealAt < data.giftDeadline
+        && data.giftDeadline < data.santaIdentityRevealAt
         && data.isMatched is bool
         && data.participantCount is int
         && data.participantCount >= 0

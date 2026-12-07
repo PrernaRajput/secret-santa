@@ -318,7 +318,7 @@ export const AdminTestingResetPanel: React.FC<AdminTestingResetPanelProps> = ({
                   onClick={() => void runReset([item.id], item.label, item.id)}
                   className="min-h-[38px] px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 border border-slate-200 text-slate-800 text-xs font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer transition-colors disabled:opacity-50"
                 >
-                  <RotateCcw className={`w-3.5 h-3.5 ${isItemBusy ? 'animate-spin' : ''}`} />
+                  {isItemBusy ? <Sparkles className="w-5 h-5 mx-auto mb-2 animate-spin text-amber-500" /> : <RotateCcw className="w-3.5 h-3.5" />}
                   {isItemBusy ? 'Resetting...' : 'Reset'}
                 </button>
               </div>
@@ -362,7 +362,7 @@ export const AdminTestingResetPanel: React.FC<AdminTestingResetPanelProps> = ({
                   onClick={() => void runReset([item.id], item.label, item.id)}
                   className="min-h-[38px] px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 border border-slate-200 text-slate-800 text-xs font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer transition-colors disabled:opacity-50"
                 >
-                  <RotateCcw className={`w-3.5 h-3.5 ${isItemBusy ? 'animate-spin' : ''}`} />
+                  {isItemBusy ? <Sparkles className="w-5 h-5 mx-auto mb-2 animate-spin text-amber-500" /> : <RotateCcw className="w-3.5 h-3.5" />}
                   {isItemBusy ? 'Resetting...' : 'Reset'}
                 </button>
               </div>

@@ -1137,6 +1137,9 @@ export async function updateSantaGroup(
   const nextName = (patch.name ?? group.name).trim().slice(0, 120);
   const nextTheme = patch.theme ?? group.theme;
   const nextBudget = patch.budget ?? group.budget;
+  if (nextBudget.mode === 'range' && !(nextBudget.maxAmount > nextBudget.minAmount)) {
+    throw new Error('Max Amount must be greater than Min Amount.');
+  }
   const nextGames = patch.gamesConfig ?? group.gamesConfig;
   const nextRegDeadline = patch.registrationDeadline ?? group.registrationDeadline;
   const nextMatchingAt = patch.matchingAt ?? group.matchingAt;

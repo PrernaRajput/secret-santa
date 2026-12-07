@@ -464,7 +464,7 @@ export const AdminGovernancePanels: React.FC<AdminGovernancePanelsProps> = ({
   if (loading) {
     return (
       <div className="py-12 text-center text-sm text-slate-500">
-        <RefreshCw className="w-6 h-6 mx-auto mb-2 animate-spin text-slate-400" />
+        <Sparkles className="w-5 h-5 mx-auto mb-2 animate-spin text-amber-500" />
         Loading Supreme Santa governance data...
       </div>
     );
@@ -604,10 +604,11 @@ export const AdminGovernancePanels: React.FC<AdminGovernancePanelsProps> = ({
                             <button
                               type="button"
                               onClick={() => onSelectActiveGroup(grp.id)}
-                              className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                              disabled={isCurrentActive}
+                              className="px-3 py-1.5 rounded-lg bg-slate-900 enabled:hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                               <ExternalLink className="w-3.5 h-3.5" />
-                              Select Group
+                              {isCurrentActive ? 'Active Group' : 'Select Group'}
                             </button>
                             <button
                               type="button"

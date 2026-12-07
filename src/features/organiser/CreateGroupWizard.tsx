@@ -121,8 +121,24 @@ export const CreateGroupWizard: React.FC<CreateGroupWizardProps> = ({
     playPopSound();
   };
 
+  const dateBound = (value: string, offset: number) => {
+    const date = new Date(value);
+    return Number.isFinite(date.getTime()) ? toDatetimeLocal(new Date(date.getTime() + offset * 60000)) : undefined;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const dates = [registrationDeadline, recipientRevealAt, giftExchangeAt, ...(includeSenderReveal ? [senderRevealAt] : [])].map(v => new Date(v).getTime());
+    if (dates.some((v, i) => !Number.isFinite(v) || (i > 0 && v <= dates[i - 1]))) {
+      setError('Dates must follow: Registration → Recipient Reveal → Gift Deadline → Santa Identity Reveal. Each must be later than the previous date.');
+      setStep(2);
+      return;
+    }
+    if (budgetMode === 'range' && !(maxAmount > minAmount)) {
+      setError('Max Amount must be greater than Min Amount.');
+      setStep(2);
+      return;
+    }
     if (name.trim().length < 2) {
       setError('Please enter a festive group name (at least 2 characters).');
       setStep(1);
@@ -441,7 +457,7 @@ export const CreateGroupWizard: React.FC<CreateGroupWizardProps> = ({
                 </label>
                 <input
                   type="datetime-local"
-                  value={registrationDeadline}
+                  value={registrationDeadline} required step={60} max={dateBound(recipientRevealAt, -1)}
                   onChange={(e) => setRegistrationDeadline(e.target.value)}
                   className="w-full min-h-[40px] rounded-xl border border-slate-300 bg-white px-3 text-sm font-mono-tabular"
                 />
@@ -463,7 +479,7 @@ export const CreateGroupWizard: React.FC<CreateGroupWizardProps> = ({
                 </label>
                 <input
                   type="datetime-local"
-                  value={recipientRevealAt}
+                  value={recipientRevealAt} required step={60} min={dateBound(registrationDeadline, 1)} max={dateBound(giftExchangeAt, -1)}
                   onChange={(e) => setRecipientRevealAt(e.target.value)}
                   className="w-full min-h-[40px] rounded-xl border border-rose-300 bg-white px-3 text-sm font-mono-tabular"
                 />
@@ -474,7 +490,7 @@ export const CreateGroupWizard: React.FC<CreateGroupWizardProps> = ({
                 </label>
                 <input
                   type="datetime-local"
-                  value={giftExchangeAt}
+                  value={giftExchangeAt} required step={60} min={dateBound(recipientRevealAt, 1)} max={includeSenderReveal ? dateBound(senderRevealAt, -1) : undefined}
                   onChange={(e) => setGiftExchangeAt(e.target.value)}
                   className="w-full min-h-[40px] rounded-xl border border-amber-300 bg-white px-3 text-sm font-mono-tabular"
                 />
@@ -492,7 +508,7 @@ export const CreateGroupWizard: React.FC<CreateGroupWizardProps> = ({
                 {includeSenderReveal && (
                   <input
                     type="datetime-local"
-                    value={senderRevealAt}
+                    value={senderRevealAt} required step={60} min={dateBound(giftExchangeAt, 1)}
                     onChange={(e) => setSenderRevealAt(e.target.value)}
                     className="min-h-[38px] rounded-xl border border-purple-300 bg-white px-3 text-sm font-mono-tabular"
                   />

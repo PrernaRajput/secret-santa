@@ -20,6 +20,7 @@ import {
   ShieldCheck,
   Shuffle,
   Sliders,
+  Sparkles,
   Trash2,
   Truck,
   UserCheck,
@@ -106,6 +107,25 @@ function toDatetimeLocalValue(date: Date): string {
   )}:${pad(date.getMinutes())}`;
 }
 
+const scheduleBound = (value: string, minutes: number): string | undefined => {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return undefined;
+  return toDatetimeLocalValue(new Date(date.getTime() + minutes * 60_000));
+};
+
+const acceptScheduleDate = (
+  input: HTMLInputElement,
+  previous: string,
+  update: (value: string) => void,
+) => {
+  if (!input.checkValidity()) {
+    input.reportValidity();
+    input.value = previous;
+    return;
+  }
+  update(input.value);
+};
+
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   event,
   isLiveEvent,
@@ -137,6 +157,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     technical?: string;
   } | null>(null);
   const [showTechDetails, setShowTechDetails] = useState(false);
+
+  useEffect(() => {
+    setStatusMsg(null);
+    setShowTechDetails(false);
+  }, [activeTab]);
 
   // Event Timer Form
   const [eventName, setEventName] = useState(event.name);
@@ -383,6 +408,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setStatusMsg(null);
     try {
       const parsedMin = Math.max(0, Number(budgetMin) || 0);
+      if (budgetMode === "range" && !(Number(budgetMax) > parsedMin)) {
+        throw new Error("Max Amount must be greater than Min Amount.");
+      }
       const parsedMax =
         budgetMode === "fixed"
           ? parsedMin
@@ -893,7 +921,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </div>
         ) : checkingAccess ? (
           <div className='p-10 text-center space-y-3'>
-            <RefreshCw className='w-7 h-7 mx-auto text-slate-400 animate-spin' />
+            <Sparkles className="w-5 h-5 mx-auto mb-2 animate-spin text-amber-500" />
             <p className='text-sm font-semibold text-slate-600'>
               Checking role permissions for {adminUser.email}...
             </p>
@@ -1225,7 +1253,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <input
                       type='datetime-local'
                       value={registrationDeadline}
-                      onChange={(e) => setRegistrationDeadline(e.target.value)}
+                      max={scheduleBound(gifteeRevealAt, -1)}
+                      step={60}
+                      onChange={(e) => acceptScheduleDate(e.currentTarget, registrationDeadline, setRegistrationDeadline)}
                       required
                       className='w-full min-h-[42px] rounded-xl border border-slate-300 px-3.5 text-sm font-mono-tabular'
                     />
@@ -1238,7 +1268,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <input
                       type='datetime-local'
                       value={gifteeRevealAt}
-                      onChange={(e) => setGifteeRevealAt(e.target.value)}
+                      min={scheduleBound(registrationDeadline, 1)}
+                      max={scheduleBound(giftDeadline, -1)}
+                      step={60}
+                      onChange={(e) => acceptScheduleDate(e.currentTarget, gifteeRevealAt, setGifteeRevealAt)}
                       required
                       className='w-full min-h-[42px] rounded-xl border border-rose-300 bg-rose-50/40 px-3.5 text-sm font-mono-tabular'
                     />
@@ -1251,7 +1284,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <input
                       type='datetime-local'
                       value={giftDeadline}
-                      onChange={(e) => setGiftDeadline(e.target.value)}
+                      min={scheduleBound(gifteeRevealAt, 1)}
+                      max={scheduleBound(santaIdentityRevealAt, -1)}
+                      step={60}
+                      onChange={(e) => acceptScheduleDate(e.currentTarget, giftDeadline, setGiftDeadline)}
                       required
                       className='w-full min-h-[42px] rounded-xl border border-amber-300 bg-amber-50/40 px-3.5 text-sm font-mono-tabular'
                     />
@@ -1264,7 +1300,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <input
                       type='datetime-local'
                       value={santaIdentityRevealAt}
-                      onChange={(e) => setSantaIdentityRevealAt(e.target.value)}
+                      min={scheduleBound(giftDeadline, 1)}
+                      step={60}
+                      onChange={(e) => acceptScheduleDate(e.currentTarget, santaIdentityRevealAt, setSantaIdentityRevealAt)}
                       required
                       className='w-full min-h-[42px] rounded-xl border border-purple-300 bg-purple-50/40 px-3.5 text-sm font-mono-tabular'
                     />
@@ -1392,18 +1430,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </div>
                     <div>
                       <label className='block text-xs font-bold text-slate-600 mb-1'>
-                        Currency
-                      </label>
-                      <input
-                        type='text'
-                        value={budgetCurrency}
-                        onChange={(e) => setBudgetCurrency(e.target.value)}
-                        maxLength={6}
-                        className='w-full min-h-[40px] rounded-xl border border-slate-300 bg-white px-3 text-sm'
-                      />
-                    </div>
-                    <div>
-                      <label className='block text-xs font-bold text-slate-600 mb-1'>
                         {budgetMode === "fixed"
                           ? "Target Amount"
                           : "Min Amount"}
@@ -1430,6 +1456,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           onChange={(e) => setBudgetMax(Number(e.target.value))}
                           className='w-full min-h-[40px] rounded-xl border border-slate-300 bg-white px-3 text-sm font-mono-tabular'
                         />
+                        {budgetMax <= budgetMin && (
+                          <p role='alert' className='mt-1 text-xs text-rose-700'>Max Amount must be greater than Min Amount.</p>
+                        )}
                       </div>
                     )}
                   </div>
