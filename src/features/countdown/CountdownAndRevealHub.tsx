@@ -44,6 +44,7 @@ import {
 } from "../../services/workshopService";
 import {WORKSHOP_DATA_RESET_EVENT} from "../../services/adminTestingResetService";
 import {SantaDeliveryNote} from "../../components/themes/SantaDeliveryNote";
+import {MatchingWaitingView} from "../../components/themes/MatchingWaitingView";
 import {DELIVERY_STAGES} from "../../data/workshopContent";
 import {playChimeSound, playPopSound} from "../../utils/sound";
 import {
@@ -340,55 +341,86 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> =
       const santaRevealMs = event.santaIdentityRevealAt.getTime();
       const matchedAtMs = event.matchedAt ? event.matchedAt.getTime() : 0;
 
-      // Fetch giftee match from Firestore once gifteeRevealAt arrives
-      // Retries with bounded backoff when client clock is slightly ahead of server time
-      useEffect(() => {
-        if (!isLiveFirestoreEvent || !event.isMatched) {
-          setGifteeMatch(null);
+  // Fetch giftee match from Firestore once gifteeRevealAt arrives
+  // Automatically re-checks with bounded backoff & gentle background polling so no manual refresh button is needed
+  useEffect(() => {
+    if (!isLiveFirestoreEvent || !event.isMatched) {
+      setGifteeMatch(null);
+      setGifteeNotInMatch(false);
+      return;
+    }
+    if (!gifteeTimer.expired) return;
+
+    let active = true;
+    let retryTimer: number | undefined;
+    let attempt = 0;
+
+    const scheduleRetry = () => {
+      if (!active || document.hidden) return;
+      attempt += 1;
+      const delayMs = attempt <= 3 ? 2000 : attempt <= 6 ? 4000 : 15000;
+      window.clearTimeout(retryTimer);
+      retryTimer = window.setTimeout(() => {
+        void loadMatch();
+      }, delayMs);
+    };
+
+    const loadMatch = async () => {
+      if (!active) return;
+      if (attempt === 0) {
+        setGifteeNotInMatch(false);
+      }
+      try {
+        const res = await fetchMyGifteeMatch(participant.id);
+        if (!active) return;
+        if (!res.locked && res.match) {
+          setGifteeMatch(res.match);
           setGifteeNotInMatch(false);
-          setLoadingMatch(false);
           return;
         }
-        if (!gifteeTimer.expired) return;
+        if (res.notInMatch) {
+          setGifteeMatch(null);
+          setGifteeNotInMatch(true);
+          return;
+        }
+        if (res.locked) {
+          scheduleRetry();
+        }
+      } catch {
+        scheduleRetry();
+      }
+    };
 
-        let active = true;
-        let retryTimer: number | undefined;
-        let attempt = 0;
+    const onVisibilityChange = () => {
+      if (!document.hidden && active) {
+        void loadMatch();
+      }
+    };
 
-        const loadMatch = async () => {
-          if (!active) return;
-          if (attempt === 0) {
-            setLoadingMatch(true);
-            setGifteeNotInMatch(false);
-          }
-          try {
-            const res = await fetchMyGifteeMatch(participant.id);
-            if (!active) return;
-            if (!res.locked && res.match) {
-              setGifteeMatch(res.match);
-              setGifteeNotInMatch(false);
-              setLoadingMatch(false);
-              return;
-            }
-            if (res.notInMatch) {
-              setGifteeMatch(null);
-              setGifteeNotInMatch(true);
-              setLoadingMatch(false);
-              return;
-            }
-            if (res.locked && attempt < 6) {
-              attempt += 1;
-              const delayMs = attempt <= 3 ? 2000 : 4000;
-              retryTimer = window.setTimeout(() => {
-                void loadMatch();
-              }, delayMs);
-              return;
-            }
-            setLoadingMatch(false);
-          } catch {
-            if (active) setLoadingMatch(false);
-          }
-        };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    void loadMatch();
+    return () => {
+      active = false;
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      if (retryTimer !== undefined) window.clearTimeout(retryTimer);
+    };
+  }, [
+    isLiveFirestoreEvent,
+    event.isMatched,
+    gifteeTimer.expired,
+    gifteeRevealMs,
+    matchedAtMs,
+    participant.id,
+    matchRetryTick,
+  ]);
+
+  // Fetch Secret Santa identity once santaIdentityRevealAt arrives (auto-syncs without manual refresh)
+  useEffect(() => {
+    if (!isLiveFirestoreEvent || !event.isMatched) {
+      setSantaReveal(null);
+      return;
+    }
+    if (!santaIdentityTimer.expired) return;
 
         void loadMatch();
         return () => {
@@ -405,17 +437,59 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> =
         matchRetryTick,
       ]);
 
-      // Fetch Secret Santa identity once santaIdentityRevealAt arrives
-      useEffect(() => {
-        if (!isLiveFirestoreEvent || !event.isMatched) {
+    const scheduleRetry = () => {
+      if (!active || document.hidden) return;
+      attempt += 1;
+      const delayMs = attempt <= 3 ? 2000 : attempt <= 6 ? 4000 : 15000;
+      window.clearTimeout(retryTimer);
+      retryTimer = window.setTimeout(() => {
+        void loadReveal();
+      }, delayMs);
+    };
+
+    const loadReveal = async () => {
+      if (!active) return;
+      try {
+        const res = await fetchMySecretSantaIdentity(participant.id);
+        if (!active) return;
+        if (!res.locked && res.reveal) {
+          setSantaReveal(res.reveal);
+          return;
+        }
+        if (res.notInMatch) {
           setSantaReveal(null);
           return;
         }
-        if (!santaIdentityTimer.expired) return;
+        if (res.locked) {
+          scheduleRetry();
+        }
+      } catch {
+        scheduleRetry();
+      }
+    };
 
-        let active = true;
-        let retryTimer: number | undefined;
-        let attempt = 0;
+    const onVisibilityChange = () => {
+      if (!document.hidden && active) {
+        void loadReveal();
+      }
+    };
+
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    void loadReveal();
+    return () => {
+      active = false;
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      if (retryTimer !== undefined) window.clearTimeout(retryTimer);
+    };
+  }, [
+    isLiveFirestoreEvent,
+    event.isMatched,
+    santaIdentityTimer.expired,
+    santaRevealMs,
+    matchedAtMs,
+    participant.id,
+    matchRetryTick,
+  ]);
 
         const loadReveal = async () => {
           if (!active) return;
@@ -688,100 +762,381 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> =
                 >
                   <ThemeCardTrim theme={theme} />
 
-                  <div className='p-5 sm:p-8 space-y-6'>
-                    {/* Participant Status Strip */}
-                    <div className='flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-black/10'>
-                      <div className='flex items-center gap-3'>
-                        <AvatarGraphic
-                          avatarId={participant.avatarId}
-                          size={52}
-                          hasGoldenCrown={Boolean(
-                            participant.hasGoldenDetectiveCrown,
-                          )}
-                          className='w-13 h-13 shrink-0'
-                        />
-                        <div>
-                          <p
-                            className={`font-display text-lg font-bold leading-tight ${cfg.cardText}`}
-                          >
-                            {participant.name}
+                {/* Group Announcements & Reminders from Head Elf Organiser */}
+                {groupAnnouncements.length > 0 && (
+                  <div className='space-y-2'>
+                    {groupAnnouncements.map((ann) => (
+                      <div
+                        key={ann.id}
+                        className={`rounded-2xl border px-4 py-3 flex items-start gap-2.5 ${
+                          theme === "chocolate"
+                            ? "bg-[#fff9ef] border-[#d9b38c]"
+                            : "bg-white/90 border-rose-200"
+                        }`}
+                      >
+                        <div className='w-8 h-8 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0 mt-0.5'>
+                          <Megaphone className='w-4 h-4' />
+                        </div>
+                        <div className='min-w-0'>
+                          <p className='font-display font-bold text-sm text-slate-900'>
+                            {ann.kind === "reminder" ? "Reminder: " : ""}
+                            {ann.title}
                           </p>
-                          <p className={`text-xs ${cfg.mutedText}`}>
-                            {participant.address.city} ·{" "}
-                            {participant.hobbies.length} gift clues saved
-                            {participant.hasGoldenDetectiveCrown ? (
-                              <span className='text-amber-700 font-semibold'>
-                                {" "}
-                                · Golden Detective Crown
-                              </span>
-                            ) : null}
+                          <p className='text-xs text-slate-600 leading-relaxed mt-0.5'>
+                            {ann.body}
                           </p>
                         </div>
                       </div>
+                    ))}
+                  </div>
+                )}
 
-                      {!event.isMatched && (
-                        <button
-                          type='button'
-                          onClick={() => {
-                            playPopSound();
-                            onEditDetails();
-                          }}
-                          className={`min-h-[40px] px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer ${cfg.secondaryBtnClass}`}
-                        >
-                          <Edit3 className='w-3.5 h-3.5' />
-                          Edit my details
-                        </button>
-                      )}
+                {/* STAGE 2: GIFTEE SCRATCH & SHAKE REVEAL */}
+                {showingGifteeReveal ? (
+                  <div className='space-y-6 text-center'>
+                    <div className='space-y-1.5'>
+                      <p className='text-xs font-bold uppercase tracking-wider text-emerald-700'>
+                        Reveal Unlocked · Stage 1 of 2
+                      </p>
+                      <h1
+                        className={`font-display text-3xl sm:text-4xl font-bold ${cfg.cardText}`}
+                      >
+                        It&apos;s reveal time! 🎉
+                      </h1>
+                      <p className={`text-sm ${cfg.mutedText}`}>
+                        Scratch the card or shake your phone to discover who
+                        gets your gift!
+                      </p>
                     </div>
 
-                    {/* The 1% Santa Secret — Mysterious Golden Envelope surfaced on Home after Reveal */}
-                    {goldenSecretUnlockedOnHome && (
-                      <GoldenSecretEnvelope
-                        compact
-                        participantName={participant.name}
-                        participantAvatarId={participant.avatarId}
-                        alreadyOpened={
-                          goldenEnvelopeOpenedOnHome ||
-                          Boolean(participant.hasGoldenDetectiveCrown)
+                    {activeGiftee ? (
+                      <FeatureErrorBoundary featureName='Scratch Reveal Card'>
+                        <Suspense
+                          fallback={
+                            <div className='py-8 text-sm font-medium text-slate-600'>
+                              Preparing your scratch card…
+                            </div>
+                          }
+                        >
+                          <ScratchRevealCard
+                            key={`giftee-${previewStage}-${activeGiftee.giverKey}-${activeGiftee.recipientName}-${previewResetTick}`}
+                            theme={theme}
+                            mode='giftee'
+                            personName={activeGiftee.recipientName}
+                            personAvatarId={activeGiftee.recipientAvatarId}
+                            personHobbies={activeGiftee.recipientHobbies}
+                            personAddress={activeGiftee.recipientAddress}
+                            personAmazonWishlistUrl={
+                              activeGiftee.recipientAmazonWishlistUrl
+                            }
+                            budgetText={formatBudgetGuide(event.budget)}
+                            budgetAnnouncement={event.budget.announcement}
+                            recipientDislikes={activeGiftee.recipientDislikes}
+                            alreadyRevealed={gifteeRevealed}
+                            onRevealed={() => setGifteeRevealed(true)}
+                            onOpenMailbox={() =>
+                              jumpToWorkshopFeature("mailbox-outgoing")
+                            }
+                            onOpenDelivery={() =>
+                              jumpToWorkshopFeature("delivery-outgoing")
+                            }
+                          />
+                        </Suspense>
+                      </FeatureErrorBoundary>
+                    ) : (
+                      <MatchingWaitingView
+                        theme={theme}
+                        variant={
+                          gifteeNotInMatch ? "not-in-match" : "giftee-syncing"
                         }
-                        onOpenEnvelope={() => {
-                          setGoldenEnvelopeOpenedOnHome(true);
-                          void onOpenGoldenSecretEnvelope?.();
-                        }}
                       />
                     )}
 
-                    {/* Feature 9: Gift Budget Guide Banner */}
+                    {/* Gift Sending Deadline Countdown Banner */}
                     <div
-                      className={`rounded-2xl border px-4 py-3 flex flex-wrap items-center justify-between gap-2 ${
+                      className={`rounded-2xl border p-4 space-y-3 ${
                         theme === "chocolate"
-                          ? "bg-[#fff6e5] border-[#cfa375]"
-                          : "bg-amber-50/90 border-amber-200"
+                          ? "bg-[#f8e7ce] border-[#cfa375]"
+                          : "bg-rose-50/90 border-rose-200"
                       }`}
                     >
-                      <div className='flex items-center gap-2.5 min-w-0'>
-                        <div className='w-8 h-8 rounded-xl bg-amber-200/80 text-amber-900 flex items-center justify-center shrink-0'>
-                          <Wallet className='w-4 h-4' />
-                        </div>
-                        <div className='min-w-0'>
-                          <p className='font-display font-bold text-sm text-amber-950'>
-                            Gift Budget Guide: {formatBudgetGuide(event.budget)}
-                          </p>
-                          {event.budget.announcement && (
-                            <p className='text-xs text-amber-900/80 truncate'>
-                              {event.budget.announcement}
-                            </p>
-                          )}
-                        </div>
+                      <div className='flex items-center justify-center gap-2 text-sm font-bold text-rose-800'>
+                        <Gift className='w-4 h-4' />
+                        <span>Send your gift before {deadlineDateLabel}!</span>
                       </div>
-                      <button
-                        type='button'
-                        onClick={() => jumpToWorkshopFeature("dislikes")}
-                        className='text-xs font-bold text-rose-700 hover:underline cursor-pointer whitespace-nowrap'
-                      >
-                        Set my dislikes →
-                      </button>
+                      <LiveCountdownBlocks
+                        targetMs={deadlineTargetMs}
+                        targetLabel='Gift Deadline'
+                        theme={theme}
+                      />
+                      <p className='text-xs text-rose-900/75'>
+                        After the gift deadline passes, the countdown to reveal
+                        who YOUR Secret Santa is will begin!
+                      </p>
                     </div>
+                  </div>
+                ) : showingSantaIdentityCountdown ? (
+                  /* STAGE 3A: COUNTDOWN TO SECRET SANTA IDENTITY REVEAL */
+                  <div className='space-y-6 text-center'>
+                    <div className='space-y-1.5'>
+                      <p className='text-xs font-bold uppercase tracking-wider text-rose-600'>
+                        Gifts Sent · Final Mystery Countdown
+                      </p>
+                      <h1
+                        className={`font-display text-3xl sm:text-4xl font-bold ${cfg.cardText}`}
+                      >
+                        Who is YOUR Secret Santa? 🎅
+                      </h1>
+                      <p className={`text-sm ${cfg.mutedText}`}>
+                        Hope you loved your surprise! The grand Secret Santa
+                        identity reveal unlocks on:
+                      </p>
+                    </div>
+
+                    <div className='inline-flex items-center gap-2 px-4 py-2 rounded-full bg-amber-100 border border-amber-300 text-amber-950 text-sm font-bold'>
+                      <Calendar className='w-4 h-4' />
+                      {santaDateLabel}
+                    </div>
+
+                    <LiveCountdownBlocks
+                      targetMs={santaTargetMs}
+                      targetLabel='Secret Santa Identity Reveal'
+                      theme={theme}
+                    />
+
+                    {activeGiftee && (
+                      <div className='pt-3 border-t border-black/10 space-y-3'>
+                        <div className='flex flex-wrap items-center justify-center gap-2 text-xs text-slate-600'>
+                          <span>
+                            You gifted{" "}
+                            <span className='font-bold'>
+                              {activeGiftee.recipientName}
+                            </span>{" "}
+                            🎁
+                          </span>
+                          <button
+                            type='button'
+                            onClick={() => {
+                              playPopSound();
+                              setShowGifteeCardInStage3((v) => !v);
+                            }}
+                            className='font-bold text-rose-700 hover:underline cursor-pointer'
+                          >
+                            {showGifteeCardInStage3
+                              ? "Hide Giftee Card"
+                              : "View My Giftee Card →"}
+                          </button>
+                        </div>
+                        {showGifteeCardInStage3 && (
+                          <FeatureErrorBoundary featureName='Giftee Card'>
+                            <Suspense fallback={null}>
+                              <ScratchRevealCard
+                                key={`stage3a-giftee-${activeGiftee.giverKey}-${activeGiftee.recipientName}`}
+                                theme={theme}
+                                mode='giftee'
+                                personName={activeGiftee.recipientName}
+                                personAvatarId={activeGiftee.recipientAvatarId}
+                                personHobbies={activeGiftee.recipientHobbies}
+                                personAddress={activeGiftee.recipientAddress}
+                                personAmazonWishlistUrl={
+                                  activeGiftee.recipientAmazonWishlistUrl
+                                }
+                                budgetText={formatBudgetGuide(event.budget)}
+                                budgetAnnouncement={event.budget.announcement}
+                                recipientDislikes={activeGiftee.recipientDislikes}
+                                alreadyRevealed={true}
+                                onOpenMailbox={() =>
+                                  jumpToWorkshopFeature("mailbox-outgoing")
+                                }
+                                onOpenDelivery={() =>
+                                  jumpToWorkshopFeature("delivery-outgoing")
+                                }
+                              />
+                            </Suspense>
+                          </FeatureErrorBoundary>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                ) : showingSantaIdentityReveal ? (
+                  /* STAGE 3B: SECRET SANTA IDENTITY REVEAL WITH SCRATCH/SHAKE + FAAAAH */
+                  <div className='space-y-6 text-center'>
+                    <div className='space-y-1.5'>
+                      <p className='text-xs font-bold uppercase tracking-wider text-purple-700'>
+                        Grand Finale · Secret Santa Identity Reveal
+                      </p>
+                      <h1
+                        className={`font-display text-3xl sm:text-4xl font-bold ${cfg.cardText}`}
+                      >
+                        Meet Your Secret Santa! 🎅✨
+                      </h1>
+                      <p className={`text-sm ${cfg.mutedText}`}>
+                        Scratch the card or shake your phone to find out who
+                        sent your gift!
+                      </p>
+                    </div>
+
+                    {activeSantaIdentity ? (
+                      <FeatureErrorBoundary featureName='Secret Santa Reveal Card'>
+                        <Suspense
+                          fallback={
+                            <div className='py-8 text-sm font-medium text-slate-600'>
+                              Preparing your reveal card…
+                            </div>
+                          }
+                        >
+                          <ScratchRevealCard
+                            key={`santa-${previewStage}-${activeSantaIdentity.recipientKey}-${activeSantaIdentity.santaName}-${previewResetTick}`}
+                            theme={theme}
+                            mode='secret-santa'
+                            personName={activeSantaIdentity.santaName}
+                            personAvatarId={activeSantaIdentity.santaAvatarId}
+                            personHobbies={activeSantaIdentity.santaHobbies}
+                            alreadyRevealed={santaRevealed}
+                            onRevealed={() => setSantaRevealed(true)}
+                          />
+                        </Suspense>
+                      </FeatureErrorBoundary>
+                    ) : (
+                      <MatchingWaitingView
+                        theme={theme}
+                        variant='santa-waiting'
+                      />
+                    )}
+
+                    {activeGiftee && previewStage === "live" && (
+                      <div className='pt-3 border-t border-black/10 space-y-3'>
+                        <div className='flex flex-wrap items-center justify-center gap-2 text-xs text-slate-600'>
+                          <span>
+                            You gifted{" "}
+                            <span className='font-bold'>
+                              {activeGiftee.recipientName}
+                            </span>{" "}
+                            🎁
+                          </span>
+                          <button
+                            type='button'
+                            onClick={() => {
+                              playPopSound();
+                              setShowGifteeCardInStage3((v) => !v);
+                            }}
+                            className='font-bold text-rose-700 hover:underline cursor-pointer'
+                          >
+                            {showGifteeCardInStage3
+                              ? "Hide Giftee Card"
+                              : "View My Giftee Card →"}
+                          </button>
+                        </div>
+                        {showGifteeCardInStage3 && (
+                          <FeatureErrorBoundary featureName='Giftee Card'>
+                            <Suspense fallback={null}>
+                              <ScratchRevealCard
+                                key={`stage3b-giftee-${activeGiftee.giverKey}-${activeGiftee.recipientName}`}
+                                theme={theme}
+                                mode='giftee'
+                                personName={activeGiftee.recipientName}
+                                personAvatarId={activeGiftee.recipientAvatarId}
+                                personHobbies={activeGiftee.recipientHobbies}
+                                personAddress={activeGiftee.recipientAddress}
+                                personAmazonWishlistUrl={
+                                  activeGiftee.recipientAmazonWishlistUrl
+                                }
+                                budgetText={formatBudgetGuide(event.budget)}
+                                budgetAnnouncement={event.budget.announcement}
+                                recipientDislikes={activeGiftee.recipientDislikes}
+                                alreadyRevealed={true}
+                                onOpenMailbox={() =>
+                                  jumpToWorkshopFeature("mailbox-outgoing")
+                                }
+                                onOpenDelivery={() =>
+                                  jumpToWorkshopFeature("delivery-outgoing")
+                                }
+                              />
+                            </Suspense>
+                          </FeatureErrorBoundary>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  /* STAGE 1: YOU'RE IN! COUNTDOWN TO GIFTEE REVEAL (OR WAITING FOR ORGANIZER MATCHING) */
+                  <div className='space-y-6 text-center'>
+                    {gifteeTimer.expired && !event.isMatched ? (
+                      <MatchingWaitingView
+                        theme={theme}
+                        variant='waiting-match'
+                      />
+                    ) : (
+                      <>
+                        <div className='space-y-1.5'>
+                          <h1
+                            className={`font-display text-4xl sm:text-5xl font-bold ${cfg.cardText}`}
+                          >
+                            You&apos;re in! 🎉
+                          </h1>
+                          <p
+                            className={`text-sm sm:text-base font-medium ${cfg.mutedText}`}
+                          >
+                            Santa is secretly working on your surprise...
+                          </p>
+                        </div>
+
+                        {/* Target Reveal Date */}
+                        <div className='space-y-3'>
+                          <div className='inline-flex items-center gap-2 px-4 py-2 rounded-full bg-indigo-950 text-amber-200 text-xs sm:text-sm font-semibold shadow-sm'>
+                            <Calendar className='w-4 h-4 text-amber-300' />
+                            <span>Giftee Reveal: {gifteeDateLabel}</span>
+                          </div>
+
+                          <LiveCountdownBlocks
+                            targetMs={gifteeTargetMs}
+                            targetLabel='Reveal Time'
+                            theme={theme}
+                          />
+                        </div>
+
+                        {/* Animated Gift Exchange Ring Visual */}
+                        <div className='py-2 flex items-center justify-center gap-4 sm:gap-7'>
+                          <motion.div
+                            animate={
+                              reducedMotion || animQuality === "low"
+                                ? undefined
+                                : {y: [0, -6, 0]}
+                            }
+                            transition={{repeat: Infinity, duration: 2.8}}
+                            className='rounded-2xl bg-white/80 p-1.5 shadow-md'
+                          >
+                            <AvatarGraphic
+                              avatarId={participant.avatarId}
+                              size={56}
+                              hasGoldenCrown={Boolean(
+                                participant.hasGoldenDetectiveCrown,
+                              )}
+                            />
+                          </motion.div>
+
+                          <motion.div
+                            animate={{rotate: [0, -8, 8, 0], scale: [1, 1.08, 1]}}
+                            transition={{repeat: Infinity, duration: 2.2}}
+                            className='w-16 h-16 rounded-2xl bg-gradient-to-b from-rose-500 to-rose-700 text-white shadow-xl flex items-center justify-center text-3xl border-2 border-amber-300'
+                          >
+                            🎁
+                          </motion.div>
+
+                          <motion.div
+                            animate={{y: [0, 6, 0]}}
+                            transition={{
+                              repeat: Infinity,
+                              duration: 2.8,
+                              delay: 0.4,
+                            }}
+                            className='w-[68px] h-[68px] rounded-2xl bg-gradient-to-br from-amber-200 to-rose-200 border-2 border-white shadow-md flex items-center justify-center font-display text-3xl font-bold text-rose-700'
+                          >
+                            ?
+                          </motion.div>
+                        </div>
+                      </>
+                    )}
 
                     {/* Group Announcements & Reminders from Head Elf Organiser */}
                     {groupAnnouncements.length > 0 && (
