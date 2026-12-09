@@ -1445,7 +1445,9 @@ export default function App() {
             className={`relative z-10 flex-1 min-h-0 w-full px-3.5 sm:px-6 pt-1 sm:pt-2 flex flex-col ${
               step === "hub"
                 ? "justify-start pb-22 md:pb-30"
-                : "justify-center pb-30"
+                : step === "details"
+                  ? "justify-start pb-4 md:justify-center md:pb-30"
+                  : "justify-center pb-30"
             }`}
           >
             <Suspense
@@ -1517,6 +1519,12 @@ export default function App() {
                       participant?.amazonWishlistUrl || ""
                     }
                     saving={savingProfile}
+                    backLabel={
+                      participant?.hasJoined ? "Back to Hub" : "Back to Avatar"
+                    }
+                    onBack={() =>
+                      setStep(participant?.hasJoined ? "hub" : "avatar")
+                    }
                     onSubmit={handleSaveDetails}
                   />
                 )}
@@ -1551,8 +1559,12 @@ export default function App() {
             </Suspense>
           </main>
 
-          {/* Persistent Semicircular 3-Theme Carousel & Required Footer (hidden on mobile hub where MobileBottomDock is shown) */}
-          <div className={step === "hub" ? "hidden md:block" : ""}>
+          {/* Persistent Semicircular 3-Theme Carousel & Required Footer (hidden on mobile hub & details form) */}
+          <div
+            className={
+              step === "hub" || step === "details" ? "hidden md:block" : ""
+            }
+          >
             <ThemeCarousel theme={theme} onSelectTheme={handleSelectTheme} />
           </div>
 

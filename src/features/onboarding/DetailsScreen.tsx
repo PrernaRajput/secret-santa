@@ -6,7 +6,15 @@ import React, {
   createContext,
 } from "react";
 import {motion, AnimatePresence} from "motion/react";
-import {ArrowRight, MapPin, Plus, User, X, AlertCircle} from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  MapPin,
+  Plus,
+  User,
+  X,
+  AlertCircle,
+} from "lucide-react";
 import {ParticipantAddress, ThemeId} from "../../types/secretSanta";
 import {THEME_CONFIGS} from "../../components/themes/ThemeConfig";
 import {
@@ -63,6 +71,8 @@ interface DetailsScreenProps {
   initialHobbies: string[];
   initialAmazonWishlistUrl?: string;
   saving: boolean;
+  backLabel?: string;
+  onBack?: () => void;
   onSubmit: (data: {
     name: string;
     address: ParticipantAddress;
@@ -78,6 +88,8 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
   initialHobbies,
   initialAmazonWishlistUrl = "",
   saving,
+  backLabel = "Back",
+  onBack,
   onSubmit,
 }) => {
   const cfg = THEME_CONFIGS[theme];
@@ -118,18 +130,25 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
       '[aria-invalid="true"], [data-submit-error]',
     );
     if (!card || !target) return;
+    const behavior: ScrollBehavior = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches
+      ? "auto"
+      : "smooth";
     target.focus({preventScroll: true});
-    card.scrollTo({
-      top:
-        card.scrollTop +
-        target.getBoundingClientRect().top -
-        card.getBoundingClientRect().top -
-        (headingRef.current?.offsetHeight || 0) -
-        24,
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-        ? "auto"
-        : "smooth",
-    });
+    if (card.scrollHeight > card.clientHeight + 8) {
+      card.scrollTo({
+        top:
+          card.scrollTop +
+          target.getBoundingClientRect().top -
+          card.getBoundingClientRect().top -
+          (headingRef.current?.offsetHeight || 0) -
+          24,
+        behavior,
+      });
+    } else {
+      target.scrollIntoView({behavior, block: "center"});
+    }
   }, [errorAttempt]);
 
   const showMaxHobbyToast = () => {
@@ -210,6 +229,9 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
 
   const customOnlyHobbies = hobbies.filter((h) => !isPresetHobby(h));
 
+  // 16px on mobile prevents iOS Safari auto-zoom on focus; 14px on sm+ desktop
+  const fieldInputClass = `w-full min-h-[46px] rounded-2xl border px-3.5 sm:px-4 py-2.5 text-base sm:text-sm focus:outline-none focus:ring-2 transition-colors ${cfg.inputClass}`;
+
   return (
     <>
       <motion.section
@@ -217,7 +239,7 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
         animate={{opacity: 1, y: 0}}
         exit={{opacity: 0, y: -14}}
         transition={{duration: 0.35}}
-        className='w-full max-w-3xl h-full min-h-0 mx-auto flex flex-col items-center'
+        className='w-full max-w-3xl h-full min-h-0 mx-auto flex flex-col items-center overflow-y-auto overscroll-contain sm:overflow-visible pb-6 sm:pb-0'
       >
         <div className='shrink-0'>
           <FestiveCharacters theme={theme} mood='happy' compact />
@@ -225,7 +247,7 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
 
         <div
           ref={cardRef}
-          className={`w-full flex-1 min-h-0 rounded-[28px] overflow-y-auto overscroll-contain -mt-3 ${cfg.cardClass}`}
+          className={`w-full shrink-0 sm:shrink sm:flex-1 sm:min-h-0 rounded-[24px] sm:rounded-[28px] overflow-hidden sm:overflow-y-auto overscroll-contain -mt-3 ${cfg.cardClass}`}
         >
           <ThemeCardTrim theme={theme} />
 
@@ -233,7 +255,7 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
             <form
               ref={formRef}
               onSubmit={handleSubmit}
-              className='p-5 sm:p-8 space-y-7'
+              className='px-4 pb-6 pt-0 sm:px-8 sm:pb-8 sm:pt-0 space-y-5 sm:space-y-7'
               noValidate
             >
               <p role='status' className='sr-only'>
@@ -241,17 +263,32 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
                   ? `Please correct ${Object.keys(fieldErrors).length} fields below.`
                   : ""}
               </p>
-              {/* Header */}
+              {/* Header (scrolls naturally on mobile for maximum form room; sticky on sm+ desktop) */}
               <div
                 ref={headingRef}
-                className={`sticky top-0 z-20 -mx-5 sm:-mx-8 px-5 sm:px-8 py-4 text-center space-y-1 border-b border-black/10 shadow-sm ${theme === "chocolate" ? "bg-[#fdf3e3]" : theme === "funny" ? "bg-[#fffaf0]" : "bg-white"}`}
+                className={`sm:sticky sm:top-0 z-20 -mx-4 sm:-mx-8 px-4 sm:px-8 py-3.5 sm:py-4 text-center space-y-1 border-b border-black/10 sm:shadow-sm ${theme === "chocolate" ? "bg-[#fdf3e3]" : theme === "funny" ? "bg-[#fffaf0]" : "bg-white"}`}
               >
+                {onBack && (
+                  <div className='flex justify-start mb-1 sm:mb-0 sm:absolute sm:left-6 sm:top-1/2 sm:-translate-y-1/2'>
+                    <button
+                      type='button'
+                      onClick={() => {
+                        playPopSound();
+                        onBack();
+                      }}
+                      className={`min-h-[36px] px-3 py-1 rounded-full text-xs font-bold inline-flex items-center gap-1 cursor-pointer transition-colors ${cfg.secondaryBtnClass}`}
+                    >
+                      <ArrowLeft className='w-3.5 h-3.5' />
+                      {backLabel}
+                    </button>
+                  </div>
+                )}
                 <h1
-                  className={`font-display text-3xl sm:text-4xl font-bold ${cfg.cardText}`}
+                  className={`font-display text-2xl sm:text-4xl font-bold leading-tight ${cfg.cardText}`}
                 >
                   Your Details
                 </h1>
-                <p className={`text-sm ${cfg.mutedText}`}>
+                <p className={`text-xs sm:text-sm leading-snug ${cfg.mutedText}`}>
                   Tell Santa where to send the magic &amp; drop up to 5 gift
                   clues ✨
                 </p>
@@ -270,12 +307,13 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
                   <DetailsInput
                     id='santa-full-name'
                     type='text'
+                    autoComplete='name'
                     required
                     maxLength={100}
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder={copy.name}
-                    className={`w-full min-h-[46px] rounded-2xl border px-4 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 transition-colors ${cfg.inputClass}`}
+                    className={`${fieldInputClass} font-medium`}
                   />
                 </div>
 
@@ -289,7 +327,7 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
                 </div>
 
                 {/* Structured India-focused Address Fields */}
-                <div className='grid grid-cols-1 sm:grid-cols-2 gap-3'>
+                <div className='grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-3'>
                   <div className='sm:col-span-2'>
                     <label
                       htmlFor='addr-line1'
@@ -300,6 +338,7 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
                     <DetailsInput
                       id='addr-line1'
                       type='text'
+                      autoComplete='address-line1'
                       required
                       maxLength={200}
                       value={address.line1}
@@ -307,7 +346,7 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
                         setAddress({...address, line1: e.target.value})
                       }
                       placeholder={copy.address}
-                      className={`w-full min-h-[44px] rounded-2xl border px-4 py-2 text-sm focus:outline-none focus:ring-2 ${cfg.inputClass}`}
+                      className={fieldInputClass}
                     />
                   </div>
 
@@ -321,13 +360,14 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
                     <DetailsInput
                       id='addr-line2'
                       type='text'
+                      autoComplete='address-line2'
                       maxLength={200}
                       value={address.line2}
                       onChange={(e) =>
                         setAddress({...address, line2: e.target.value})
                       }
                       placeholder='Golf Course Extension Road'
-                      className={`w-full min-h-[44px] rounded-2xl border px-4 py-2 text-sm focus:outline-none focus:ring-2 ${cfg.inputClass}`}
+                      className={fieldInputClass}
                     />
                   </div>
 
@@ -347,7 +387,7 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
                         setAddress({...address, landmark: e.target.value})
                       }
                       placeholder={copy.landmark}
-                      className={`w-full min-h-[44px] rounded-2xl border px-4 py-2 text-sm focus:outline-none focus:ring-2 ${cfg.inputClass}`}
+                      className={fieldInputClass}
                     />
                   </div>
 
@@ -361,6 +401,7 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
                     <DetailsInput
                       id='addr-city'
                       type='text'
+                      autoComplete='address-level2'
                       required
                       maxLength={80}
                       value={address.city}
@@ -368,7 +409,7 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
                         setAddress({...address, city: e.target.value})
                       }
                       placeholder={copy.city}
-                      className={`w-full min-h-[44px] rounded-2xl border px-4 py-2 text-sm focus:outline-none focus:ring-2 ${cfg.inputClass}`}
+                      className={fieldInputClass}
                     />
                   </div>
 
@@ -382,6 +423,7 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
                     <DetailsInput
                       id='addr-state'
                       type='text'
+                      autoComplete='address-level1'
                       required
                       maxLength={80}
                       value={address.state}
@@ -389,7 +431,7 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
                         setAddress({...address, state: e.target.value})
                       }
                       placeholder={copy.state}
-                      className={`w-full min-h-[44px] rounded-2xl border px-4 py-2 text-sm focus:outline-none focus:ring-2 ${cfg.inputClass}`}
+                      className={fieldInputClass}
                     />
                   </div>
 
@@ -404,6 +446,7 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
                       id='addr-pin'
                       type='text'
                       inputMode='numeric'
+                      autoComplete='postal-code'
                       required
                       maxLength={12}
                       value={address.postalCode}
@@ -414,7 +457,7 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
                         })
                       }
                       placeholder={copy.postalCode}
-                      className={`w-full min-h-[44px] rounded-2xl border px-4 py-2 text-sm font-mono-tabular focus:outline-none focus:ring-2 ${cfg.inputClass}`}
+                      className={`${fieldInputClass} font-mono-tabular`}
                     />
                   </div>
 
@@ -429,6 +472,7 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
                       id='addr-phone'
                       type='tel'
                       inputMode='numeric'
+                      autoComplete='tel'
                       required
                       maxLength={20}
                       value={address.phone}
@@ -439,7 +483,7 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
                         })
                       }
                       placeholder={copy.phone}
-                      className={`w-full min-h-[44px] rounded-2xl border px-4 py-2 text-sm font-mono-tabular focus:outline-none focus:ring-2 ${cfg.inputClass}`}
+                      className={`${fieldInputClass} font-mono-tabular`}
                     />
                   </div>
                 </div>
@@ -468,11 +512,11 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
                     fieldErrors["address.deliveryInstructions"],
                   )}
                   aria-describedby='delivery-instructions-help'
-                  className={`w-full rounded-2xl border px-4 py-3 text-sm ${cfg.inputClass}`}
+                  className={`w-full rounded-2xl border px-3.5 sm:px-4 py-3 text-base sm:text-sm focus:outline-none focus:ring-2 ${cfg.inputClass}`}
                 />
                 <p
                   id='delivery-instructions-help'
-                  className={`text-xs ${cfg.mutedText}`}
+                  className={`text-xs leading-relaxed ${cfg.mutedText}`}
                 >
                   {fieldErrors["address.deliveryInstructions"] ||
                     "Optional arrival times, gate details, or drop-off instructions for your Secret Santa."}
@@ -490,16 +534,17 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
                   id='amazon-wishlist'
                   type='url'
                   inputMode='url'
+                  autoComplete='url'
                   maxLength={2048}
                   value={amazonWishlistUrl}
                   onChange={(e) => setAmazonWishlistUrl(e.target.value)}
                   placeholder={copy.wishlist}
                   aria-describedby='amazon-wishlist-help'
-                  className={`w-full min-h-[44px] rounded-2xl border px-4 py-2 text-sm focus:outline-none focus:ring-2 ${cfg.inputClass}`}
+                  className={fieldInputClass}
                 />
                 <p
                   id='amazon-wishlist-help'
-                  className='rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-950'
+                  className='rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-amber-950 leading-snug'
                 >
                   Share your wishlist with your Secret Santa. Use a link others
                   can view, or leave this blank.
@@ -507,20 +552,20 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
               </div>
 
               {/* Section 2: Hobbies & Gift Clues (1–5 Max) */}
-              <div className='space-y-3 pt-2 border-t border-black/10'>
-                <div className='flex items-center justify-between gap-2'>
-                  <div>
+              <div className='space-y-3 pt-3 border-t border-black/10'>
+                <div className='flex items-start justify-between gap-3'>
+                  <div className='min-w-0'>
                     <h2
-                      className={`font-display text-xl font-bold ${cfg.cardText}`}
+                      className={`font-display text-lg sm:text-xl font-bold leading-tight ${cfg.cardText}`}
                     >
                       Pick up to 5 hobbies
                     </h2>
-                    <p className={`text-xs ${cfg.mutedText}`}>
+                    <p className={`text-xs mt-0.5 ${cfg.mutedText}`}>
                       Tap chips or type your own (max 5 clues total)
                     </p>
                   </div>
                   <span
-                    className={`font-mono-tabular text-sm font-bold ${
+                    className={`shrink-0 whitespace-nowrap font-mono-tabular text-xs sm:text-sm font-bold px-2.5 py-1 rounded-full bg-black/5 ${
                       hobbies.length === 5 ? "text-rose-600" : cfg.cardText
                     }`}
                   >
@@ -535,7 +580,7 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
                       initial={{opacity: 0, y: -6}}
                       animate={{opacity: 1, y: 0}}
                       exit={{opacity: 0, y: -6}}
-                      className='rounded-2xl bg-amber-100 border border-amber-300 px-4 py-2.5 text-sm font-semibold text-amber-950 text-center'
+                      className='rounded-2xl bg-amber-100 border border-amber-300 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-amber-950 text-center'
                     >
                       {hobbyToast}
                     </motion.div>
@@ -559,7 +604,7 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
                         transition={{duration: 0.22}}
                         onClick={() => toggleHobby(option.label)}
                         aria-pressed={selected}
-                        className={`min-h-[40px] px-3.5 py-1.5 rounded-full border text-sm font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+                        className={`min-h-[40px] px-3 sm:px-3.5 py-1.5 rounded-full border text-[13px] sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
                           selected
                             ? cfg.chipSelectedClass
                             : reachedLimit
@@ -582,7 +627,7 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
                         key={custom}
                         type='button'
                         onClick={() => toggleHobby(custom)}
-                        className={`min-h-[38px] px-3.5 py-1 rounded-full border text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer ${cfg.chipSelectedClass}`}
+                        className={`min-h-[38px] px-3 sm:px-3.5 py-1 rounded-full border text-[13px] sm:text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer ${cfg.chipSelectedClass}`}
                       >
                         <span>✨ {custom}</span>
                         <X className='w-3.5 h-3.5' />
@@ -592,7 +637,7 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
                 )}
 
                 {/* Custom Hobby Input */}
-                <div className='flex gap-2 pt-1'>
+                <div className='flex items-start gap-2 pt-1'>
                   <DetailsInput
                     id='custom-hobby'
                     type='text'
@@ -610,12 +655,12 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
                         ? "5/5 clues picked — tap a chip to swap"
                         : copy.hobby
                     }
-                    className={`flex-1 min-h-[44px] rounded-2xl border px-4 py-2 text-sm focus:outline-none focus:ring-2 ${cfg.inputClass}`}
+                    className={fieldInputClass}
                   />
                   <button
                     type='button'
                     onClick={addCustomHobby}
-                    className={`min-h-[44px] px-4 py-2 rounded-2xl font-semibold text-sm inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${cfg.secondaryBtnClass}`}
+                    className={`shrink-0 min-h-[46px] px-4 py-2 rounded-2xl font-semibold text-sm inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${cfg.secondaryBtnClass}`}
                   >
                     <Plus className='w-4 h-4' />
                     Add
@@ -636,13 +681,13 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
               )}
 
               {/* Submit Button */}
-              <div className='pt-1 text-center'>
+              <div className='pt-2 text-center'>
                 <motion.button
                   type='submit'
                   whileHover={{scale: 1.02}}
                   whileTap={{scale: 0.97}}
                   disabled={saving}
-                  className={`w-full sm:w-auto sm:min-w-[280px] min-h-[56px] px-8 py-3.5 rounded-full font-display text-xl font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70 ${cfg.primaryBtnClass}`}
+                  className={`w-full sm:w-auto sm:min-w-[280px] min-h-[54px] sm:min-h-[56px] px-6 sm:px-8 py-3.5 rounded-full font-display text-lg sm:text-xl font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70 ${cfg.primaryBtnClass}`}
                 >
                   {saving ? "Saving to Santa’s list..." : copy.continue}
                   {!saving && <ArrowRight className='w-5 h-5' />}
