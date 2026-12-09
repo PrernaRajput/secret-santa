@@ -36,6 +36,8 @@ import {
   fetchMyGifteeMatch,
   fetchMySecretSantaIdentity,
 } from "../../services/secretSantaService";
+import {auth} from "../../services/firebase";
+import {checkIsAdminOrOrganiser} from "../../services/rbacService";
 import {
   fetchMySantaGuesses,
   subscribeToDeliveryAcknowledgment,
@@ -63,6 +65,12 @@ import {useAnimationQuality} from "../../utils/performanceQuality";
 import {scheduleIdlePrefetch} from "../../utils/prefetch";
 import {GroupAnnouncement} from "../../types/rbac";
 import {listGroupAnnouncements} from "../../services/rbacService";
+import {
+  MobileHubGreeting,
+  MobileHubProgressAndActions,
+  MobileHubStageOneHero,
+} from "../../components/mobile/MobileHubHome";
+import {MobileProfileTab} from "../../components/mobile/MobileProfileTab";
 
 const loadWorkshopHub = () =>
   import("../workshop/SantasWorkshopHub").then((module) => ({
@@ -93,11 +101,13 @@ interface CountdownAndRevealHubProps {
   event: SecretSantaEvent;
   participant: ParticipantProfile;
   isLiveFirestoreEvent: boolean;
-  activeTab: "home" | "workshop" | "handbook";
-  onChangeTab: (tab: "home" | "workshop" | "handbook") => void;
+  activeTab: "home" | "workshop" | "handbook" | "me";
+  onChangeTab: (tab: "home" | "workshop" | "handbook" | "me") => void;
   celebrateOnMount?: boolean;
   onCelebrationComplete?: () => void;
   onEditDetails: () => void;
+  onSelectTheme: (theme: ThemeId) => void;
+  onOpenGroups: () => void;
   onOpenGoldenSecretEnvelope?: () => Promise<void> | void;
 }
 
@@ -164,10 +174,25 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> =
       celebrateOnMount = false,
       onCelebrationComplete,
       onEditDetails,
+      onSelectTheme,
+      onOpenGroups,
       onOpenGoldenSecretEnvelope,
     }) => {
       const cfg = THEME_CONFIGS[theme];
       const {resolved: animQuality, reducedMotion} = useAnimationQuality();
+      const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() =>
+        typeof window !== "undefined"
+          ? window.matchMedia("(max-width: 767px)").matches
+          : false,
+      );
+      useEffect(() => {
+        if (typeof window === "undefined") return;
+        const mq = window.matchMedia("(max-width: 767px)");
+        const sync = () => setIsMobileViewport(mq.matches);
+        sync();
+        mq.addEventListener("change", sync);
+        return () => mq.removeEventListener("change", sync);
+      }, []);
       // Event dates do not change on the one-second countdown ticks.
       const gifteeDateLabel = useMemo(
         () => formatReadableDate(event.gifteeRevealAt, event.timezone),
@@ -203,16 +228,33 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> =
       const [requestedWorkshopFeature, setRequestedWorkshopFeature] =
         useState<WorkshopFeatureId | null>(null);
 
-      // Interactive preview toggle ONLY when event is not yet matched in Firestore
+      // Interactive preview toggle ONLY for Admins & Organisers while event is not yet matched
+      const [canUseInteractivePreview, setCanUseInteractivePreview] =
+        useState(false);
       const [previewStage, setPreviewStage] = useState<
         "live" | "preview-giftee" | "preview-santa"
       >("live");
 
-      // Switch back to live view automatically once Admin runs live matching
       useEffect(() => {
         if (event.isMatched) {
+          setCanUseInteractivePreview(false);
           setPreviewStage("live");
+          return;
         }
+        let cancelled = false;
+        const unsubscribe = auth.onAuthStateChanged((firebaseUser) => {
+          void checkIsAdminOrOrganiser(firebaseUser).then((allowed) => {
+            if (cancelled) return;
+            setCanUseInteractivePreview(allowed);
+            if (!allowed) {
+              setPreviewStage("live");
+            }
+          });
+        });
+        return () => {
+          cancelled = true;
+          unsubscribe();
+        };
       }, [event.isMatched]);
 
       const jumpToWorkshopFeature = (feature: WorkshopFeatureId) => {
@@ -701,60 +743,76 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> =
           >
             {activeTab === "home" ? (
               <>
-                <div className='shrink-0'>
-                  <FestiveCharacters theme={theme} mood={characterMood} />
-                </div>
+                {!isMobileViewport && (
+                  <div className='shrink-0'>
+                    <FestiveCharacters theme={theme} mood={characterMood} />
+                  </div>
+                )}
 
                 <div
-                  className={`w-full flex-1 min-h-0 rounded-[28px] overflow-y-auto overscroll-contain -mt-4 ${cfg.cardClass}`}
+                  className={
+                    isMobileViewport
+                      ? "w-full flex-1 min-h-0 overflow-y-auto overscroll-contain"
+                      : `w-full flex-1 min-h-0 rounded-[28px] overflow-y-auto overscroll-contain -mt-4 ${cfg.cardClass}`
+                  }
                 >
-                  <ThemeCardTrim theme={theme} />
+                  {!isMobileViewport && <ThemeCardTrim theme={theme} />}
 
-                  <div className='p-5 sm:p-8 space-y-6'>
-                    {/* Participant Status Strip */}
-                    <div className='flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-black/10'>
-                      <div className='flex items-center gap-3'>
-                        <AvatarGraphic
-                          avatarId={participant.avatarId}
-                          size={52}
-                          hasGoldenCrown={Boolean(
-                            participant.hasGoldenDetectiveCrown,
-                          )}
-                          className='w-13 h-13 shrink-0'
-                        />
-                        <div>
-                          <p
-                            className={`font-display text-lg font-bold leading-tight ${cfg.cardText}`}
-                          >
-                            {participant.name}
-                          </p>
-                          <p className={`text-xs ${cfg.mutedText}`}>
-                            {participant.address.city} ·{" "}
-                            {participant.hobbies.length} gift clues saved
-                            {participant.hasGoldenDetectiveCrown ? (
-                              <span className='text-amber-700 font-semibold'>
-                                {" "}
-                                · Golden Detective Crown
-                              </span>
-                            ) : null}
-                          </p>
+                  <div
+                    className={
+                      isMobileViewport
+                        ? "space-y-4 pb-6"
+                        : "p-5 sm:p-8 space-y-6"
+                    }
+                  >
+                    {isMobileViewport ? (
+                      <MobileHubGreeting participant={participant} />
+                    ) : (
+                      /* Desktop Participant Status Strip */
+                      <div className='flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-black/10'>
+                        <div className='flex items-center gap-3'>
+                          <AvatarGraphic
+                            avatarId={participant.avatarId}
+                            size={52}
+                            hasGoldenCrown={Boolean(
+                              participant.hasGoldenDetectiveCrown,
+                            )}
+                            className='w-13 h-13 shrink-0'
+                          />
+                          <div>
+                            <p
+                              className={`font-display text-lg font-bold leading-tight ${cfg.cardText}`}
+                            >
+                              {participant.name}
+                            </p>
+                            <p className={`text-xs ${cfg.mutedText}`}>
+                              {participant.address.city} ·{" "}
+                              {participant.hobbies.length} gift clues saved
+                              {participant.hasGoldenDetectiveCrown ? (
+                                <span className='text-amber-700 font-semibold'>
+                                  {" "}
+                                  · Golden Detective Crown
+                                </span>
+                              ) : null}
+                            </p>
+                          </div>
                         </div>
-                      </div>
 
-                      {!event.isMatched && (
-                        <button
-                          type='button'
-                          onClick={() => {
-                            playPopSound();
-                            onEditDetails();
-                          }}
-                          className={`min-h-[40px] px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer ${cfg.secondaryBtnClass}`}
-                        >
-                          <Edit3 className='w-3.5 h-3.5' />
-                          Edit my details
-                        </button>
-                      )}
-                    </div>
+                        {!event.isMatched && (
+                          <button
+                            type='button'
+                            onClick={() => {
+                              playPopSound();
+                              onEditDetails();
+                            }}
+                            className={`min-h-[40px] px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer ${cfg.secondaryBtnClass}`}
+                          >
+                            <Edit3 className='w-3.5 h-3.5' />
+                            Edit my details
+                          </button>
+                        )}
+                      </div>
+                    )}
 
                     {/* The 1% Santa Secret — Mysterious Golden Envelope surfaced on Home after Reveal */}
                     {goldenSecretUnlockedOnHome && (
@@ -773,37 +831,39 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> =
                       />
                     )}
 
-                    {/* Feature 9: Gift Budget Guide Banner */}
-                    <div
-                      className={`rounded-2xl border px-4 py-3 flex flex-wrap items-center justify-between gap-2 ${
-                        theme === "chocolate"
-                          ? "bg-[#fff6e5] border-[#cfa375]"
-                          : "bg-amber-50/90 border-amber-200"
-                      }`}
-                    >
-                      <div className='flex items-center gap-2.5 min-w-0'>
-                        <div className='w-8 h-8 rounded-xl bg-amber-200/80 text-amber-900 flex items-center justify-center shrink-0'>
-                          <Wallet className='w-4 h-4' />
-                        </div>
-                        <div className='min-w-0'>
-                          <p className='font-display font-bold text-sm text-amber-950'>
-                            Gift Budget Guide: {formatBudgetGuide(event.budget)}
-                          </p>
-                          {event.budget.announcement && (
-                            <p className='text-xs text-amber-900/80 truncate'>
-                              {event.budget.announcement}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                      <button
-                        type='button'
-                        onClick={() => jumpToWorkshopFeature("dislikes")}
-                        className='text-xs font-bold text-rose-700 hover:underline cursor-pointer whitespace-nowrap'
+                    {/* Feature 9: Gift Budget Guide Banner (desktop Home; surfaced in 'Me' tab on mobile) */}
+                    {!isMobileViewport && (
+                      <div
+                        className={`rounded-2xl border px-4 py-3 flex flex-wrap items-center justify-between gap-2 ${
+                          theme === "chocolate"
+                            ? "bg-[#fff6e5] border-[#cfa375]"
+                            : "bg-amber-50/90 border-amber-200"
+                        }`}
                       >
-                        Set my dislikes →
-                      </button>
-                    </div>
+                        <div className='flex items-center gap-2.5 min-w-0'>
+                          <div className='w-8 h-8 rounded-xl bg-amber-200/80 text-amber-900 flex items-center justify-center shrink-0'>
+                            <Wallet className='w-4 h-4' />
+                          </div>
+                          <div className='min-w-0'>
+                            <p className='font-display font-bold text-sm text-amber-950'>
+                              Gift Budget Guide: {formatBudgetGuide(event.budget)}
+                            </p>
+                            {event.budget.announcement && (
+                              <p className='text-xs text-amber-900/80 truncate'>
+                                {event.budget.announcement}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                        <button
+                          type='button'
+                          onClick={() => jumpToWorkshopFeature("dislikes")}
+                          className='text-xs font-bold text-rose-700 hover:underline cursor-pointer whitespace-nowrap'
+                        >
+                          Set my dislikes →
+                        </button>
+                      </div>
+                    )}
 
                     {/* Group Announcements & Reminders from Head Elf Organiser */}
                     {groupAnnouncements.length > 0 && (
@@ -836,7 +896,13 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> =
 
                 {/* STAGE 2: GIFTEE SCRATCH & SHAKE REVEAL */}
                 {showingGifteeReveal ? (
-                  <div className='space-y-6 text-center'>
+                  <div
+                    className={`space-y-6 text-center ${
+                      isMobileViewport
+                        ? "rounded-[26px] bg-white/95 border-2 border-white shadow-[0_16px_36px_-10px_rgba(25,15,45,0.5)] p-4"
+                        : ""
+                    }`}
+                  >
                     <div className='space-y-1.5'>
                       <p className='text-xs font-bold uppercase tracking-wider text-emerald-700'>
                         Reveal Unlocked · Stage 1 of 2
@@ -920,7 +986,13 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> =
                   </div>
                 ) : showingSantaIdentityCountdown ? (
                   /* STAGE 3A: COUNTDOWN TO SECRET SANTA IDENTITY REVEAL */
-                  <div className='space-y-6 text-center'>
+                  <div
+                    className={`space-y-6 text-center ${
+                      isMobileViewport
+                        ? "rounded-[26px] bg-white/95 border-2 border-white shadow-[0_16px_36px_-10px_rgba(25,15,45,0.5)] p-4"
+                        : ""
+                    }`}
+                  >
                     <div className='space-y-1.5'>
                       <p className='text-xs font-bold uppercase tracking-wider text-rose-600'>
                         Gifts Sent · Final Mystery Countdown
@@ -1003,7 +1075,13 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> =
                   </div>
                 ) : showingSantaIdentityReveal ? (
                   /* STAGE 3B: SECRET SANTA IDENTITY REVEAL WITH SCRATCH/SHAKE + FAAAAH */
-                  <div className='space-y-6 text-center'>
+                  <div
+                    className={`space-y-6 text-center ${
+                      isMobileViewport
+                        ? "rounded-[26px] bg-white/95 border-2 border-white shadow-[0_16px_36px_-10px_rgba(25,15,45,0.5)] p-4"
+                        : ""
+                    }`}
+                  >
                     <div className='space-y-1.5'>
                       <p className='text-xs font-bold uppercase tracking-wider text-purple-700'>
                         Grand Finale · Secret Santa Identity Reveal
@@ -1101,8 +1179,19 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> =
                       </div>
                     )}
                   </div>
+                ) : isMobileViewport ? (
+                  /* MOBILE STAGE 1: CANDY-CANE REVEAL DAY COUNTDOWN OR WAITING VIEW */
+                  <MobileHubStageOneHero
+                    theme={theme}
+                    event={event}
+                    gifteeTargetMs={gifteeTargetMs}
+                    gifteeDateLabel={gifteeDateLabel}
+                    deadlineDateLabel={deadlineDateLabel}
+                    santaDateLabel={santaDateLabel}
+                    gifteeExpired={gifteeTimer.expired}
+                  />
                 ) : (
-                  /* STAGE 1: YOU'RE IN! COUNTDOWN TO GIFTEE REVEAL (OR WAITING FOR ORGANIZER MATCHING) */
+                  /* DESKTOP STAGE 1: YOU'RE IN! COUNTDOWN TO GIFTEE REVEAL (OR WAITING FOR ORGANIZER MATCHING) */
                   <div className='space-y-6 text-center'>
                     {gifteeTimer.expired && !event.isMatched ? (
                       <MatchingWaitingView
@@ -1207,6 +1296,18 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> =
                           </div>
                         </div>
                       </div>
+                    )}
+
+                    {/* Mobile Your Progress Checklist + 4 Quick Action Square Tiles */}
+                    {isMobileViewport && (
+                      <MobileHubProgressAndActions
+                        event={event}
+                        participant={participant}
+                        gifteeRevealed={gifteeRevealed}
+                        hasActiveGiftee={Boolean(activeGiftee)}
+                        onJumpToWorkshopFeature={jumpToWorkshopFeature}
+                        onOpenWorkshopGames={() => onChangeTab("workshop")}
+                      />
                     )}
 
                     {/* Live Gift Tracking Status Panel inside the Hub */}
@@ -1336,12 +1437,6 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> =
                               )}
                             </div>
 
-                            <p
-                              className={`text-[11px] font-medium ${trackerTheme.subtitle}`}
-                            >
-                              Live delivery updates · incoming and outgoing
-                              gifts are tracked separately
-                            </p>
                             {deliverySyncError && (
                               <div
                                 className={`rounded-xl border px-3 py-2 text-xs flex items-center gap-2 ${trackerTheme.errorBox}`}
@@ -1567,9 +1662,15 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> =
                         );
                       })()}
 
-                    {/* Interactive Demo Stage Switcher (only shown before live admin matching completes, so reviewers can immediately try Scratch + Shake + FAAAAH!) */}
-                    {!event.isMatched && (
-                      <div className='pt-4 border-t border-black/10 space-y-2.5'>
+                    {/* Interactive Demo Stage Switcher (only visible to Admins & Organisers before live matching completes) */}
+                    {!event.isMatched && canUseInteractivePreview && (
+                      <div
+                        className={
+                          isMobileViewport
+                            ? "rounded-[22px] bg-white/95 border-2 border-white shadow-[0_12px_28px_-10px_rgba(30,27,75,0.42)] p-4 space-y-2.5"
+                            : "pt-4 border-t border-black/10 space-y-2.5"
+                        }
+                      >
                         <div className='flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-600'>
                           <Eye className='w-3.5 h-3.5' />
                           <span>
@@ -1627,9 +1728,26 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> =
                         </div>
                       </div>
                     )}
+
+                    {isMobileViewport && (
+                      <p className='text-center text-[11px] font-semibold tracking-wide text-white/80 drop-shadow pt-1'>
+                        Made by धीरज and प्रेरणा Pvt LTD
+                      </p>
+                    )}
                   </div>
                 </div>
               </>
+            ) : activeTab === "me" ? (
+              <MobileProfileTab
+                theme={theme}
+                event={event}
+                participant={participant}
+                onSelectTheme={onSelectTheme}
+                onEditDetails={onEditDetails}
+                onOpenHandbook={() => onChangeTab("handbook")}
+                onOpenDislikes={() => jumpToWorkshopFeature("dislikes")}
+                onOpenGroups={onOpenGroups}
+              />
             ) : activeTab === "handbook" ? (
               /* Complete Feature & User Guide Tab (Theme-Adapted Handbook) */
               <div className='w-full h-full min-h-0 flex flex-col'>

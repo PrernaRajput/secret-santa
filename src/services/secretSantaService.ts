@@ -781,11 +781,21 @@ export async function saveParticipantProfile(
   try {
     const ref = doc(db, 'participants', participantKey);
     const snap = await getDoc(ref);
+    const existingData = snap.exists() ? snap.data() : null;
+    const rawDeliveryInstructions = (payload.address.deliveryInstructions ?? '').trim().slice(0, 500);
+    const hasExistingDeliveryInstructions = Boolean(
+      existingData &&
+        typeof existingData.address === 'object' &&
+        existingData.address !== null &&
+        'deliveryInstructions' in existingData.address
+    );
     const sanitizedAddress: ParticipantAddress = {
       line1: payload.address.line1.trim().slice(0, 200),
       line2: payload.address.line2.trim().slice(0, 200),
       landmark: payload.address.landmark.trim().slice(0, 120),
-      ...(payload.address.deliveryInstructions !== undefined ? { deliveryInstructions: payload.address.deliveryInstructions.trim().slice(0, 500) } : {}),
+      ...(rawDeliveryInstructions || hasExistingDeliveryInstructions
+        ? { deliveryInstructions: rawDeliveryInstructions }
+        : {}),
       city: payload.address.city.trim().slice(0, 80),
       state: payload.address.state.trim().slice(0, 80),
       postalCode: payload.address.postalCode.trim().slice(0, 12),
@@ -793,7 +803,7 @@ export async function saveParticipantProfile(
     };
     const amazonWishlistUrl = wishlistUrlSchema.parse(payload.amazonWishlistUrl ?? '');
     const wishlistFields =
-      amazonWishlistUrl || (snap.exists() && 'amazonWishlistUrl' in snap.data())
+      amazonWishlistUrl || (existingData && 'amazonWishlistUrl' in existingData)
         ? { amazonWishlistUrl }
         : {};
     const sanitizedHobbies = payload.hobbies
@@ -836,6 +846,25 @@ export async function saveParticipantProfile(
     invalidateCacheKey(`ss:participants:${payload.eventId}`);
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, path);
+  }
+}
+
+export async function updateParticipantTheme(
+  participantKey: string,
+  selectedTheme: ThemeId
+): Promise<void> {
+  const path = `participants/${participantKey}`;
+  try {
+    await updateDoc(doc(db, 'participants', participantKey), {
+      selectedTheme,
+      updatedAt: serverTimestamp(),
+    });
+    invalidateCacheKey(`ss:participant:${participantKey}`);
+  } catch (err) {
+    // Ignore not-found if participant hasn't persisted a Firestore doc yet (local preview draft)
+    const code = (err as { code?: string })?.code;
+    if (code === 'not-found') return;
+    handleFirestoreError(err, OperationType.UPDATE, path);
   }
 }
 

@@ -459,6 +459,55 @@ export async function syncSignedInPlatformUser(firebaseUser: User): Promise<Plat
   }
 }
 
+/**
+ * Lightweight read-only check verifying whether the currently signed-in Firebase Auth user
+ * holds an active ADMIN or ORGANISER role (used to gate Admin/Organiser-only UI such as
+ * the pre-matching Interactive Preview switcher without creating/writing user docs).
+ */
+export async function checkIsAdminOrOrganiser(
+  firebaseUser: User | null
+): Promise<boolean> {
+  if (!firebaseUser || !firebaseUser.emailVerified || !firebaseUser.email) {
+    return false;
+  }
+  const email = firebaseUser.email.trim().toLowerCase();
+  if (email === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase()) {
+    return true;
+  }
+  try {
+    const emailHash = await sha256Hex(email);
+    const [userSnap, legacyAdmin, preRegSnap] = await Promise.all([
+      getDoc(doc(db, 'users', firebaseUser.uid)).catch(() => null),
+      checkIsAuthorizedAdmin(firebaseUser.uid, firebaseUser.email, firebaseUser.emailVerified).catch(
+        () => false
+      ),
+      emailHash && emailHash !== firebaseUser.uid
+        ? getDoc(doc(db, 'users', emailHash)).catch(() => null)
+        : Promise.resolve(null),
+    ]);
+
+    if (legacyAdmin) return true;
+
+    if (userSnap?.exists()) {
+      const data = userSnap.data() as Record<string, unknown>;
+      if (data.status === 'ACTIVE' && (data.role === 'ADMIN' || data.role === 'ORGANISER')) {
+        return true;
+      }
+    }
+
+    if (preRegSnap?.exists()) {
+      const data = preRegSnap.data() as Record<string, unknown>;
+      if (data.status === 'ACTIVE' && (data.role === 'ADMIN' || data.role === 'ORGANISER')) {
+        return true;
+      }
+    }
+
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 export async function listPlatformUsers(): Promise<PlatformUser[]> {
   try {
     const snap = await getDocs(collection(db, 'users'));

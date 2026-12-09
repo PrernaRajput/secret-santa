@@ -27,6 +27,7 @@ import {
   fetchParticipantProfile,
   saveParticipantProfile,
   subscribeToEvent,
+  updateParticipantTheme,
   validateAndClaimInvitation,
 } from "./services/secretSantaService";
 import {generateSecureTokenHex, sha256Hex} from "./utils/crypto";
@@ -40,6 +41,7 @@ import {WorkshopScooterLoader} from "./components/loading/WorkshopScooterLoader"
 import {THEME_CONFIGS} from "./components/themes/ThemeConfig";
 import {ThemeBackdrop} from "./components/themes/ThemeBackdrop";
 import {ThemeCarousel} from "./components/themes/ThemeCarousel";
+import {MobileBottomDock} from "./components/mobile/MobileBottomDock";
 import {InvitationScreen} from "./features/invitation/InvitationScreen";
 import {ReturningParticipantCard} from "./features/invitation/ReturningParticipantCard";
 import {getAvatarById, isAvatarId} from "./data/avatars";
@@ -195,7 +197,7 @@ export default function App() {
   const [muted, setMuted] = useState(false);
   const [muteToggleTick, setMuteToggleTick] = useState(0);
   const [step, setStep] = useState<AppStep>("invitation");
-  const [hubTab, setHubTab] = useState<"home" | "workshop" | "handbook">(
+  const [hubTab, setHubTab] = useState<"home" | "workshop" | "handbook" | "me">(
     "home",
   );
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -318,32 +320,18 @@ export default function App() {
         themeSyncTimerRef.current = undefined;
       }
       if (participant && participantKey && isLiveFirestoreEvent) {
+        setParticipant((prev) =>
+          prev ? {...prev, selectedTheme: nextTheme} : prev,
+        );
         themeSyncTimerRef.current = window.setTimeout(() => {
           themeSyncTimerRef.current = undefined;
-          void saveParticipantProfile(participantKey, {
-            eventId: event.id,
-            invitationHash,
-            name: participant.name,
-            address: participant.address,
-            hobbies: participant.hobbies,
-            amazonWishlistUrl: participant.amazonWishlistUrl,
-            avatarId: participant.avatarId,
-            genderPreference: participant.genderPreference,
-            selectedTheme: nextTheme,
-            hasJoined: participant.hasJoined,
-          }).catch(() => {
+          void updateParticipantTheme(participantKey, nextTheme).catch(() => {
             // non-blocking theme preference sync
           });
         }, 600);
       }
     },
-    [
-      event.id,
-      invitationHash,
-      isLiveFirestoreEvent,
-      participant,
-      participantKey,
-    ],
+    [isLiveFirestoreEvent, participant, participantKey],
   );
 
   const toggleMute = () => {
@@ -1313,12 +1301,12 @@ export default function App() {
                 }}
                 aria-label='My Christmas Groups'
                 title='My Groups'
-                className='min-h-[36px] sm:min-h-[40px] px-2.5 sm:px-3.5 py-1.5 rounded-full bg-black/35 hover:bg-black/50 backdrop-blur-md border border-white/20 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap'
+                className='relative w-9 h-9 sm:w-auto sm:min-h-[40px] px-0 sm:px-3.5 py-1.5 rounded-full bg-black/35 hover:bg-black/50 backdrop-blur-md border border-white/25 text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap'
               >
-                <Users className='w-3.5 h-3.5 text-emerald-300 shrink-0' />
+                <Users className='w-4 h-4 sm:w-3.5 sm:h-3.5 text-emerald-300 shrink-0' />
                 <span className='hidden sm:inline'>My Groups</span>
                 {savedGroups.length > 0 && (
-                  <span className='font-mono-tabular text-[11px] bg-white/20 px-1.5 py-0.5 rounded-full'>
+                  <span className='hidden sm:inline font-mono-tabular text-[11px] bg-white/20 px-1.5 py-0.5 rounded-full'>
                     {savedGroups.length}
                   </span>
                 )}
@@ -1329,15 +1317,15 @@ export default function App() {
                 onClick={() => setShowAdmin(true)}
                 aria-label='Open Console'
                 title='Console'
-                className='min-h-[36px] sm:min-h-[40px] px-2.5 sm:px-3.5 py-1.5 rounded-full bg-black/35 hover:bg-black/50 backdrop-blur-md border border-white/20 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap'
+                className='w-9 h-9 sm:w-auto sm:min-h-[40px] px-0 sm:px-3.5 py-1.5 rounded-full bg-black/35 hover:bg-black/50 backdrop-blur-md border border-white/25 text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap'
               >
-                <Shield className='w-3.5 h-3.5 text-amber-300 shrink-0' />
+                <Shield className='w-4 h-4 sm:w-3.5 sm:h-3.5 text-amber-300 shrink-0' />
                 <span className='hidden sm:inline'>Console</span>
               </button>
 
-              {/* Mobile & Tablet Kebab Navigation Dropdown */}
+              {/* Tablet Kebab Navigation Dropdown (phones use MobileBottomDock) */}
               {step === "hub" && participant && (
-                <div ref={mobileNavRef} className='relative lg:hidden'>
+                <div ref={mobileNavRef} className='relative hidden md:block lg:hidden'>
                   <button
                     type='button'
                     onClick={() => {
@@ -1452,10 +1440,12 @@ export default function App() {
             </div>
           </header>
 
-          {/* Main Interactive Screen Canvas (generous bottom padding so floating carousel never overlaps inputs) */}
+          {/* Main Interactive Screen Canvas (generous bottom padding so floating carousel or mobile dock never overlaps inputs) */}
           <main
-            className={`relative z-10 flex-1 min-h-0 w-full px-4 sm:px-6 pt-2 pb-30 flex flex-col ${
-              step === "hub" ? "justify-start" : "justify-center"
+            className={`relative z-10 flex-1 min-h-0 w-full px-3.5 sm:px-6 pt-1 sm:pt-2 flex flex-col ${
+              step === "hub"
+                ? "justify-start pb-22 md:pb-30"
+                : "justify-center pb-30"
             }`}
           >
             <Suspense
@@ -1549,6 +1539,8 @@ export default function App() {
                         setJustJoinedCelebration(false)
                       }
                       onEditDetails={() => setStep("details")}
+                      onSelectTheme={handleSelectTheme}
+                      onOpenGroups={() => setShowMyGroups(true)}
                       onOpenGoldenSecretEnvelope={
                         handleOpenGoldenSecretEnvelope
                       }
@@ -1559,8 +1551,31 @@ export default function App() {
             </Suspense>
           </main>
 
-          {/* Persistent Semicircular 3-Theme Carousel & Required Footer */}
-          <ThemeCarousel theme={theme} onSelectTheme={handleSelectTheme} />
+          {/* Persistent Semicircular 3-Theme Carousel & Required Footer (hidden on mobile hub where MobileBottomDock is shown) */}
+          <div className={step === "hub" ? "hidden md:block" : ""}>
+            <ThemeCarousel theme={theme} onSelectTheme={handleSelectTheme} />
+          </div>
+
+          {/* Mobile Cozy Snowy Bottom Navigation Dock (< md, hub view) */}
+          {step === "hub" && participant && (
+            <MobileBottomDock
+              theme={theme}
+              activeTab={
+                showMyGroups
+                  ? "group"
+                  : hubTab === "workshop"
+                    ? "workshop"
+                    : hubTab === "me" || hubTab === "handbook"
+                      ? "me"
+                      : "home"
+              }
+              groupCount={savedGroups.length}
+              onSelectHome={() => setHubTab("home")}
+              onSelectWorkshop={() => setHubTab("workshop")}
+              onOpenGroups={() => setShowMyGroups(true)}
+              onSelectMe={() => setHubTab("me")}
+            />
+          )}
         </div>
       )}
 

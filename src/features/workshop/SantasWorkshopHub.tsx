@@ -43,6 +43,8 @@ import {
   WorkshopFeatureId,
 } from "../../types/secretSanta";
 import {THEME_CONFIGS} from "../../components/themes/ThemeConfig";
+import {MobileWorkshopOverview} from "../../components/mobile/MobileWorkshopOverview";
+import {WorkshopFeatureIcon} from "../../components/workshop/WorkshopFeatureIcon";
 import workshopHeroImg from "../../assets/images/santas_workshop_hero_1795780814432.webp";
 import christmasEnvelopeImg from "../../assets/images/christmas_envelope.svg";
 import {
@@ -826,80 +828,108 @@ export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = React.memo(({
   return (
     <section
       aria-label="Santa's Workshop"
-      className={`relative w-full h-full min-h-0 rounded-[28px] overflow-y-auto overscroll-contain ${cfg.cardClass}`}
+      className={`relative w-full h-full min-h-0 overflow-y-auto overscroll-contain ${
+        activeFeature === "overview"
+          ? "md:rounded-[28px]"
+          : `rounded-[28px] ${cfg.cardClass}`
+      }`}
     >
-      {/* Illustrated Workshop Banner */}
-      <div className='relative sm:sticky sm:top-0 z-20 h-44 sm:h-52 w-full overflow-hidden bg-slate-950'>
-        <img
-          src={workshopHeroImg}
-          alt="Santa's Workshop featuring the magical mailbox, delivery sleigh, Advent calendar, and snow globe"
-          referrerPolicy='no-referrer'
-          decoding='async'
-          className='w-full h-full object-cover object-center'
+      {/* Mobile Cozy 2-Column Workshop Overview (< md) */}
+      {activeFeature === "overview" && (
+        <MobileWorkshopOverview
+          theme={theme}
+          tiles={tiles}
+          onOpenTile={(id) => {
+            const target = tiles.find((t) => t.id === id);
+            if (target) openFeature(target);
+          }}
         />
-        <div className='absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/45 to-slate-950/20' />
+      )}
 
-        {/* Peeking Elf on snowsign banner spot */}
-        {event.elfChallengeEnabled && elfHydrated && (
-          <PeekingElfWidget
-            spotId='snowsign'
-            activeSpotId={clock.elfChallenge.spotId}
-            alreadyFound={Boolean(elfDiscovery)}
-            position='banner'
-            onFoundElf={() => void handleCatchElf({openModal: true})}
+      {/* Desktop Overview Container & Shared Activity Shell */}
+      <div
+        className={
+          activeFeature === "overview"
+            ? `hidden md:block relative w-full min-h-full rounded-[28px] ${cfg.cardClass}`
+            : "relative w-full"
+        }
+      >
+        {/* Illustrated Workshop Banner (desktop overview & desktop activities; hidden on mobile activities to maximize interactive viewport) */}
+        <div
+          className={`relative sm:sticky sm:top-0 z-20 h-44 sm:h-52 w-full overflow-hidden rounded-t-[28px] bg-slate-950 ${
+            activeFeature !== "overview" ? "hidden md:block" : ""
+          }`}
+        >
+          <img
+            src={workshopHeroImg}
+            alt="Santa's Workshop featuring the magical mailbox, delivery sleigh, Advent calendar, and snow globe"
+            referrerPolicy='no-referrer'
+            decoding='async'
+            className='w-full h-full object-cover object-center'
           />
-        )}
+          <div className='absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/45 to-slate-950/20' />
 
-        <div className='absolute inset-x-0 bottom-0 p-4 sm:p-6 flex flex-wrap items-end justify-between gap-3 text-white'>
-          <div className='space-y-1'>
-            <p className='text-[11px] font-bold uppercase tracking-widest text-amber-300'>
-              Santa&apos;s Workshop ·{" "}
-              {liveMatchedMode ? "Live Exchange" : "Interactive Mode"}
-            </p>
-            <h2 className='font-display text-2xl sm:text-3xl font-bold leading-tight drop-shadow'>
-              Mailbox, Sleigh, Advent &amp; Games
-            </h2>
-            <p className='text-xs text-white/85'>
-              Budget Guide:{" "}
-              <span className='font-bold text-amber-200'>{budgetText}</span>
-              {event.budget.announcement
-                ? ` · ${event.budget.announcement}`
-                : ""}
-            </p>
-          </div>
-
-          {savedCookie?.isPublicProfileDecor && (
-            <button
-              type='button'
-              onClick={() => {
-                playPopSound();
-                setActiveFeature("gingerbread");
-              }}
-              title='Edit your baked gingerbread cookie'
-              className='flex items-center gap-2 rounded-2xl bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/25 px-2.5 py-1.5 cursor-pointer transition-colors'
-            >
-              <Suspense fallback={null}>
-                <GingerbreadCookiePreview design={savedCookie} size={42} />
-              </Suspense>
-              <span className='text-[11px] font-bold text-amber-100 pr-1'>
-                My Cookie
-              </span>
-            </button>
+          {/* Peeking Elf on snowsign banner spot */}
+          {event.elfChallengeEnabled && elfHydrated && (
+            <PeekingElfWidget
+              spotId='snowsign'
+              activeSpotId={clock.elfChallenge.spotId}
+              alreadyFound={Boolean(elfDiscovery)}
+              position='banner'
+              onFoundElf={() => void handleCatchElf({openModal: true})}
+            />
           )}
-        </div>
-      </div>
 
-      {/* Keep activity layers (including draggable ornaments) below the sticky banner. */}
-      <div className='relative z-0 isolate p-5 sm:p-7 space-y-5'>
-        <AnimatePresence mode='wait'>
-          {activeFeature === "overview" ? (
-            <motion.div
-              key='workshop-overview'
-              initial={{opacity: 0, y: 10}}
-              animate={{opacity: 1, y: 0}}
-              exit={{opacity: 0, y: -8}}
-              className='space-y-5'
-            >
+          <div className='absolute inset-x-0 bottom-0 p-4 sm:p-6 flex flex-wrap items-end justify-between gap-3 text-white'>
+            <div className='space-y-1'>
+              <p className='text-[11px] font-bold uppercase tracking-widest text-amber-300'>
+                Santa&apos;s Workshop ·{" "}
+                {liveMatchedMode ? "Live Exchange" : "Interactive Mode"}
+              </p>
+              <h2 className='font-display text-2xl sm:text-3xl font-bold leading-tight drop-shadow'>
+                Mailbox, Sleigh, Advent &amp; Games
+              </h2>
+              <p className='text-xs text-white/85'>
+                Budget Guide:{" "}
+                <span className='font-bold text-amber-200'>{budgetText}</span>
+                {event.budget.announcement
+                  ? ` · ${event.budget.announcement}`
+                  : ""}
+              </p>
+            </div>
+
+            {savedCookie?.isPublicProfileDecor && (
+              <button
+                type='button'
+                onClick={() => {
+                  playPopSound();
+                  setActiveFeature("gingerbread");
+                }}
+                title='Edit your baked gingerbread cookie'
+                className='flex items-center gap-2 rounded-2xl bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/25 px-2.5 py-1.5 cursor-pointer transition-colors'
+              >
+                <Suspense fallback={null}>
+                  <GingerbreadCookiePreview design={savedCookie} size={42} />
+                </Suspense>
+                <span className='text-[11px] font-bold text-amber-100 pr-1'>
+                  My Cookie
+                </span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Keep activity layers (including draggable ornaments) below the sticky banner. */}
+        <div className='relative z-0 isolate p-4 sm:p-7 space-y-5'>
+          <AnimatePresence mode='wait'>
+            {activeFeature === "overview" ? (
+              <motion.div
+                key='workshop-overview'
+                initial={{opacity: 0, y: 10}}
+                animate={{opacity: 1, y: 0}}
+                exit={{opacity: 0, y: -8}}
+                className='space-y-5'
+              >
               {/* Role-Separated Lane Switcher */}
               <div
                 role='tablist'
@@ -994,21 +1024,12 @@ export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = React.memo(({
                             : "bg-white/85 hover:bg-white border-black/10 hover:border-amber-400 hover:shadow-md cursor-pointer"
                         }`}
                       >
-                        <div className='w-12 h-12 rounded-2xl bg-gradient-to-br from-rose-100 to-amber-100 border border-amber-200/80 flex items-center justify-center text-2xl shrink-0'>
-                          {tile.image ? (
-                            <img
-                              src={tile.image}
-                              alt=''
-                              aria-hidden='true'
-                              width={32}
-                              height={32}
-                              loading='lazy'
-                              decoding='async'
-                              className='object-contain'
-                            />
-                          ) : (
-                            tile.emoji
-                          )}
+                        <div className='w-14 h-14 rounded-2xl bg-gradient-to-br from-[#fffaf5] to-[#fde9dc] border border-amber-200/80 flex items-center justify-center shrink-0 p-1'>
+                          <WorkshopFeatureIcon
+                            id={tile.id}
+                            emoji={tile.emoji}
+                            sizeClass='w-12 h-12'
+                          />
                         </div>
                         <div className='min-w-0 flex-1 space-y-0.5'>
                           <div className='flex items-center justify-between gap-2'>
@@ -1083,6 +1104,7 @@ export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = React.memo(({
             </motion.div>
           )}
         </AnimatePresence>
+        </div>
       </div>
 
       {/* Peeking Elf on footer spot */}
