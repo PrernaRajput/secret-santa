@@ -239,7 +239,7 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
         animate={{opacity: 1, y: 0}}
         exit={{opacity: 0, y: -14}}
         transition={{duration: 0.35}}
-        className='w-full max-w-3xl h-full min-h-0 mx-auto flex flex-col items-center overflow-y-auto overscroll-contain sm:overflow-visible pb-6 sm:pb-0'
+        className='w-full max-w-3xl flex-1 min-h-0 mx-auto flex flex-col items-center overflow-hidden sm:overflow-visible'
       >
         <div className='shrink-0'>
           <FestiveCharacters theme={theme} mood='happy' compact />
@@ -247,7 +247,7 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
 
         <div
           ref={cardRef}
-          className={`w-full shrink-0 sm:shrink sm:flex-1 sm:min-h-0 rounded-[24px] sm:rounded-[28px] overflow-hidden sm:overflow-y-auto overscroll-contain -mt-3 ${cfg.cardClass}`}
+          className={`w-full flex-1 min-h-0 rounded-[24px] sm:rounded-[28px] overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y scroll-pb-6 -mt-3 ${cfg.cardClass}`}
         >
           <ThemeCardTrim theme={theme} />
 
