@@ -26,8 +26,8 @@ export const StartScreen: React.FC<StartScreenProps> = ({
     {
       icon: MapPin,
       emoji: "🏠",
-      title: "Add name + address",
-      desc: "Quick import from Blinkit, Amazon, Zomato or Flipkart",
+      title: "Where Should Santa Find You?",
+      desc: "Tell Santa your name and where to send the magic!",
       tint:
         theme === "chocolate"
           ? "bg-[#fae8ce] border-[#d8b48a]"
@@ -38,8 +38,8 @@ export const StartScreen: React.FC<StartScreenProps> = ({
     {
       icon: Palette,
       emoji: "🎮",
-      title: "Pick up to 5 hobbies",
-      desc: "Drop fun gift clues so Santa never gifts you a toaster",
+      title: "Give Santa a Little Hint!",
+      desc: "Pick up to 5 things you love. Even Santa needs a little help finding the perfect gift!",
       tint:
         theme === "chocolate"
           ? "bg-[#f6dfc0] border-[#cfa375]"
@@ -50,7 +50,7 @@ export const StartScreen: React.FC<StartScreenProps> = ({
     {
       icon: Sparkles,
       emoji: "✨",
-      title: "Scratch & shake reveal",
+      title: "Unwrap the Mystery!",
       desc: "A little scratch, a little shake… and your Christmas mystery unfolds!",
       tint:
         theme === "chocolate"
@@ -98,11 +98,9 @@ export const StartScreen: React.FC<StartScreenProps> = ({
               {eventName} · {cfg.name}
             </p>
             <h1
-              className={`font-display text-xl sm:text-2xl font-bold pt-1 text-balance ${cfg.cardText}`}
+              className={`font-display text-l sm:text-2xl font-bold pt-1 text-balance ${cfg.cardText}`}
             >
-              {theme === "funny"
-                ? "Ho Ho Ho? Nahi bhai, Balle Balle Christmas! Auto-rickshaw gifts se loaded hai! 🛺🥁"
-                : "Add your details, get matched, then scratch to reveal your giftee!"}
+              Add your details, get matched, then scratch to reveal your giftee!
             </h1>
           </div>
 

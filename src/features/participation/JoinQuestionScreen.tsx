@@ -207,7 +207,7 @@ export const JoinQuestionScreen: React.FC<JoinQuestionScreenProps> = ({
           <div
             ref={arenaRef}
             onPointerMove={handleArenaPointerMove}
-            className='relative w-full h-44 sm:h-48 bg-transparent border-0 overflow-hidden touch-none select-none'
+            className='relative w-full h-27 sm:h-48 bg-transparent border-0 overflow-hidden touch-none select-none'
           >
             {/* Subtle centered hint */}
             <div

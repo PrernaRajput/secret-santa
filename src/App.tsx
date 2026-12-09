@@ -1,6 +1,17 @@
 import {lazy, Suspense, useCallback, useEffect, useRef, useState} from "react";
 import {AnimatePresence, motion} from "motion/react";
-import {BookOpen, Check, Home, MoreVertical, Shield, SlidersHorizontal, Sparkles, Users, Volume2, VolumeX} from "lucide-react";
+import {
+  BookOpen,
+  Check,
+  Home,
+  MoreVertical,
+  Shield,
+  SlidersHorizontal,
+  Sparkles,
+  Users,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
 import {
   AppStep,
   GenderCategory,
@@ -20,7 +31,10 @@ import {
 } from "./services/secretSantaService";
 import {generateSecureTokenHex, sha256Hex} from "./utils/crypto";
 import {playPopSound, setSoundMuted} from "./utils/sound";
-import {ErrorBoundary, FeatureErrorBoundary} from "./components/common/ErrorBoundary";
+import {
+  ErrorBoundary,
+  FeatureErrorBoundary,
+} from "./components/common/ErrorBoundary";
 import {DesiSantaLoader} from "./components/loading/DesiSantaLoader";
 import {WorkshopScooterLoader} from "./components/loading/WorkshopScooterLoader";
 import {THEME_CONFIGS} from "./components/themes/ThemeConfig";
@@ -36,18 +50,41 @@ import {
   setAnimationQualityPreference,
   useAnimationQuality,
 } from "./utils/performanceQuality";
-const loadStartScreen = () => import('./features/start/StartScreen').then(m => ({default: m.StartScreen}));
+const loadStartScreen = () =>
+  import("./features/start/StartScreen").then((m) => ({
+    default: m.StartScreen,
+  }));
 const StartScreen = lazy(loadStartScreen);
-const loadJoinQuestionScreen = () => import('./features/participation/JoinQuestionScreen').then(m => ({default: m.JoinQuestionScreen}));
+const loadJoinQuestionScreen = () =>
+  import("./features/participation/JoinQuestionScreen").then((m) => ({
+    default: m.JoinQuestionScreen,
+  }));
 const JoinQuestionScreen = lazy(loadJoinQuestionScreen);
-const loadAvatarScreen = () => import('./features/avatars/AvatarScreen').then(m => ({default: m.AvatarScreen}));
+const loadAvatarScreen = () =>
+  import("./features/avatars/AvatarScreen").then((m) => ({
+    default: m.AvatarScreen,
+  }));
 const AvatarScreen = lazy(loadAvatarScreen);
-const loadDetailsScreen = () => import('./features/onboarding/DetailsScreen').then(m => ({default: m.DetailsScreen}));
+const loadDetailsScreen = () =>
+  import("./features/onboarding/DetailsScreen").then((m) => ({
+    default: m.DetailsScreen,
+  }));
 const DetailsScreen = lazy(loadDetailsScreen);
-const loadRevealHub = () => import("./features/countdown/CountdownAndRevealHub").then(module => ({default: module.CountdownAndRevealHub}));
+const loadRevealHub = () =>
+  import("./features/countdown/CountdownAndRevealHub").then((module) => ({
+    default: module.CountdownAndRevealHub,
+  }));
 const CountdownAndRevealHub = lazy(loadRevealHub);
-const AdminDashboard = lazy(() => import("./features/admin/AdminDashboard").then(module => ({default: module.AdminDashboard})));
-const GoldenWorldOverlay = lazy(() => import("./components/secret/GoldenWorldOverlay").then(module => ({default: module.GoldenWorldOverlay})));
+const AdminDashboard = lazy(() =>
+  import("./features/admin/AdminDashboard").then((module) => ({
+    default: module.AdminDashboard,
+  })),
+);
+const GoldenWorldOverlay = lazy(() =>
+  import("./components/secret/GoldenWorldOverlay").then((module) => ({
+    default: module.GoldenWorldOverlay,
+  })),
+);
 import {
   openGoldenSecretEnvelope,
   readSandboxGoldenCrown,
@@ -62,7 +99,11 @@ import {
   saveParticipantGroupSession,
   upsertGroupMembership,
 } from "./services/rbacService";
-const MyChristmasGroupsModal = lazy(() => import("./features/groups/MyChristmasGroupsModal").then(module => ({default: module.MyChristmasGroupsModal})));
+const MyChristmasGroupsModal = lazy(() =>
+  import("./features/groups/MyChristmasGroupsModal").then((module) => ({
+    default: module.MyChristmasGroupsModal,
+  })),
+);
 
 const THEME_PREF_KEY = "ss_theme_pref_v1";
 const ACTIVE_GROUP_STORE = "ss_active_group_id_v2";
@@ -138,20 +179,25 @@ export default function App() {
   const [showLoader, setShowLoader] = useState(true);
   useEffect(() => {
     const updateVisibility = () => {
-      document.documentElement.toggleAttribute('data-page-hidden', document.hidden);
+      document.documentElement.toggleAttribute(
+        "data-page-hidden",
+        document.hidden,
+      );
     };
     updateVisibility();
-    document.addEventListener('visibilitychange', updateVisibility);
+    document.addEventListener("visibilitychange", updateVisibility);
     return () => {
-      document.removeEventListener('visibilitychange', updateVisibility);
-      document.documentElement.removeAttribute('data-page-hidden');
+      document.removeEventListener("visibilitychange", updateVisibility);
+      document.documentElement.removeAttribute("data-page-hidden");
     };
   }, []);
   const [theme, setTheme] = useState<ThemeId>(readInitialTheme);
   const [muted, setMuted] = useState(false);
   const [muteToggleTick, setMuteToggleTick] = useState(0);
   const [step, setStep] = useState<AppStep>("invitation");
-  const [hubTab, setHubTab] = useState<"home" | "workshop" | "handbook">("home");
+  const [hubTab, setHubTab] = useState<"home" | "workshop" | "handbook">(
+    "home",
+  );
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const mobileNavRef = useRef<HTMLDivElement | null>(null);
   const [qualityMenuOpen, setQualityMenuOpen] = useState(false);
@@ -353,7 +399,10 @@ export default function App() {
           setParticipant(remoteProfile);
           setSelectedAvatarId(remoteProfile.avatarId);
           setGenderFilter(
-            resolveGenderFilter(remoteProfile.genderPreference, remoteProfile.avatarId),
+            resolveGenderFilter(
+              remoteProfile.genderPreference,
+              remoteProfile.avatarId,
+            ),
           );
           setTheme(remoteProfile.selectedTheme);
           setInvitationHash(remoteProfile.invitationHash);
@@ -519,7 +568,9 @@ export default function App() {
           );
           if (claim.revoked || claim.suspended || claim.expired) {
             try {
-              window.sessionStorage.removeItem(groupSessionKeyStore(activeGroupId));
+              window.sessionStorage.removeItem(
+                groupSessionKeyStore(activeGroupId),
+              );
             } catch {
               // ignore
             }
@@ -574,12 +625,16 @@ export default function App() {
         const restored =
           claim.profile !== undefined
             ? claim.profile
-            : await fetchParticipantProfile(claim.participantKey).catch(() => null);
+            : await fetchParticipantProfile(claim.participantKey).catch(
+                () => null,
+              );
 
         if (restored) {
           setParticipant(restored);
           setSelectedAvatarId(restored.avatarId);
-          setGenderFilter(resolveGenderFilter(restored.genderPreference, restored.avatarId));
+          setGenderFilter(
+            resolveGenderFilter(restored.genderPreference, restored.avatarId),
+          );
           setTheme(restored.selectedTheme);
           setInvitationHash(restored.invitationHash || claim.tokenHash);
           try {
@@ -598,10 +653,7 @@ export default function App() {
           const updatedSaved = saveParticipantGroupSession({
             groupId: targetGroupId,
             slug: restoredGroup?.slug || targetGroupId,
-            name:
-              restoredGroup?.name ||
-              restoredEvent?.name ||
-              "Secret Santa",
+            name: restoredGroup?.name || restoredEvent?.name || "Secret Santa",
             theme: restoredGroup?.theme || restored.selectedTheme,
             status:
               restoredGroup?.status ||
@@ -611,7 +663,8 @@ export default function App() {
                   ? "REGISTRATION_CLOSED"
                   : "REGISTRATION_OPEN"),
             participantKey: restored.id,
-            participantName: restored.name || claim.label || "Secret Santa Guest",
+            participantName:
+              restored.name || claim.label || "Secret Santa Guest",
             avatarId: restored.avatarId,
             isMatched: Boolean(
               restoredGroup?.isMatched ?? restoredEvent?.isMatched,
@@ -680,7 +733,12 @@ export default function App() {
         });
         if (meRes.ok) {
           const meData = await meRes.json().catch(() => null);
-          if (mounted && meData?.ok && meData.authenticated && meData.participantKey) {
+          if (
+            mounted &&
+            meData?.ok &&
+            meData.authenticated &&
+            meData.participantKey
+          ) {
             const targetGroupId = String(meData.eventId || DEFAULT_EVENT_ID);
             setActiveGroupId(targetGroupId);
             setHasPersonalToken(true);
@@ -695,15 +753,19 @@ export default function App() {
             } catch {
               // ignore
             }
-            const liveProfile = await fetchParticipantProfile(meData.participantKey).catch(
-              () => null,
-            );
-            const resolvedProfile = liveProfile || (meData.profile as ParticipantProfile | null);
+            const liveProfile = await fetchParticipantProfile(
+              meData.participantKey,
+            ).catch(() => null);
+            const resolvedProfile =
+              liveProfile || (meData.profile as ParticipantProfile | null);
             if (mounted && resolvedProfile) {
               setParticipant(resolvedProfile);
               setSelectedAvatarId(resolvedProfile.avatarId);
               setGenderFilter(
-                resolveGenderFilter(resolvedProfile.genderPreference, resolvedProfile.avatarId),
+                resolveGenderFilter(
+                  resolvedProfile.genderPreference,
+                  resolvedProfile.avatarId,
+                ),
               );
               setTheme(resolvedProfile.selectedTheme);
               if (resolvedProfile.invitationHash) {
@@ -735,7 +797,10 @@ export default function App() {
             setParticipant(remoteProfile);
             setSelectedAvatarId(remoteProfile.avatarId);
             setGenderFilter(
-              resolveGenderFilter(remoteProfile.genderPreference, remoteProfile.avatarId),
+              resolveGenderFilter(
+                remoteProfile.genderPreference,
+                remoteProfile.avatarId,
+              ),
             );
             setTheme(remoteProfile.selectedTheme);
             setInvitationHash(remoteProfile.invitationHash);
@@ -793,20 +858,30 @@ export default function App() {
   useEffect(() => {
     if (step !== "avatar") return;
     try {
-      const draftAvatar = window.sessionStorage.getItem(`santa-avatar:${event.id}:${participantKey || 'draft'}`);
-      if (draftAvatar && isAvatarId(draftAvatar)) setSelectedAvatarId(draftAvatar);
-    } catch { /* Storage may be disabled; the in-memory selection still works. */ }
+      const draftAvatar = window.sessionStorage.getItem(
+        `santa-avatar:${event.id}:${participantKey || "draft"}`,
+      );
+      if (draftAvatar && isAvatarId(draftAvatar))
+        setSelectedAvatarId(draftAvatar);
+    } catch {
+      /* Storage may be disabled; the in-memory selection still works. */
+    }
   }, [step, event.id, participantKey]);
 
   const handleSaveAvatar = async () => {
     if (!isAvatarId(selectedAvatarId)) throw new Error("Choose a valid avatar");
     if (participant && participantKey && isLiveFirestoreEvent) {
       await saveParticipantProfile(participantKey, {
-        eventId: event.id, invitationHash, name: participant.name,
-        address: participant.address, hobbies: participant.hobbies,
+        eventId: event.id,
+        invitationHash,
+        name: participant.name,
+        address: participant.address,
+        hobbies: participant.hobbies,
         amazonWishlistUrl: participant.amazonWishlistUrl,
-        avatarId: selectedAvatarId, genderPreference: participant.genderPreference,
-        selectedTheme: theme, hasJoined: participant.hasJoined,
+        avatarId: selectedAvatarId,
+        genderPreference: participant.genderPreference,
+        selectedTheme: theme,
+        hasJoined: participant.hasJoined,
       });
     } else if (
       !participant &&
@@ -847,13 +922,25 @@ export default function App() {
       setParticipant(draftProfile);
     }
     if (participant) {
-      const updated = { ...participant, avatarId: selectedAvatarId };
+      const updated = {...participant, avatarId: selectedAvatarId};
       setParticipant(updated);
-      try { window.sessionStorage.setItem(groupDraftStore(event.id), JSON.stringify(updated)); } catch { /* optional cache */ }
+      try {
+        window.sessionStorage.setItem(
+          groupDraftStore(event.id),
+          JSON.stringify(updated),
+        );
+      } catch {
+        /* optional cache */
+      }
     }
     try {
-      window.sessionStorage.setItem(`santa-avatar:${event.id}:${participantKey || 'draft'}`, selectedAvatarId);
-    } catch { /* optional cache */ }
+      window.sessionStorage.setItem(
+        `santa-avatar:${event.id}:${participantKey || "draft"}`,
+        selectedAvatarId,
+      );
+    } catch {
+      /* optional cache */
+    }
   };
 
   const handleSwitchInvitationSession = async () => {
@@ -977,7 +1064,6 @@ export default function App() {
 
   return (
     <ErrorBoundary>
-
       {/* Cinematic 3D Desi Santa on Indian Water Buffalo Loading Screen */}
       <AnimatePresence>
         {showLoader && (
@@ -1001,7 +1087,11 @@ export default function App() {
       ) : (
         /* Full 3-Theme Animated Secret Santa World (briefly gilded during The 1% Santa Secret) */
         <div
-          data-contained-scroll={step === "details" || step === "hub" || step === "avatar" ? "true" : undefined}
+          data-contained-scroll={
+            step === "details" || step === "hub" || step === "avatar"
+              ? "true"
+              : undefined
+          }
           className={`relative ${step === "details" || step === "hub" || step === "avatar" ? "h-dvh overflow-hidden" : "min-h-screen"} w-full flex flex-col transition-[filter] duration-700 ${
             goldenWorldActive ? "sepia-[0.55] saturate-150 brightness-105" : ""
           }`}
@@ -1364,92 +1454,108 @@ export default function App() {
 
           {/* Main Interactive Screen Canvas (generous bottom padding so floating carousel never overlaps inputs) */}
           <main
-            className={`relative z-10 flex-1 min-h-0 w-full px-4 sm:px-6 pt-2 pb-36 flex flex-col ${
+            className={`relative z-10 flex-1 min-h-0 w-full px-4 sm:px-6 pt-2 pb-30 flex flex-col ${
               step === "hub" ? "justify-start" : "justify-center"
             }`}
           >
-            <Suspense fallback={<WorkshopScooterLoader variant="lightCard" label="Loading Santa’s next step…" />}>
-            <AnimatePresence mode='wait'>
-              {step === "returning" && participant && (
-                <ReturningParticipantCard
-                  key='returning'
-                  theme={theme}
-                  event={event}
-                  participant={participant}
-                  onEnterWorkshop={() => {
-                    setHubTab("home");
-                    setStep("hub");
-                  }}
-                  onViewDetails={() => setStep("details")}
-                  onSwitchAccount={() => void handleSwitchInvitationSession()}
+            <Suspense
+              fallback={
+                <WorkshopScooterLoader
+                  variant='lightCard'
+                  label='Loading Santa’s next step…'
                 />
-              )}
-
-              {step === "start" && (
-                <StartScreen
-                  key='start'
-                  theme={theme}
-                  eventName={event.name}
-                  onStart={() => setStep("join")}
-                />
-              )}
-
-              {step === "join" && (
-                <JoinQuestionScreen
-                  key='join'
-                  theme={theme}
-                  onJoinYes={() => setStep("avatar")}
-                  onLeave={() => setStep("invitation")}
-                />
-              )}
-
-              {step === "avatar" && (
-                <AvatarScreen
-                  key='avatar'
-                  theme={theme}
-                  selectedAvatarId={selectedAvatarId}
-                  genderFilter={genderFilter}
-                  hasGoldenCrown={Boolean(participant?.hasGoldenDetectiveCrown)}
-                  onSelectAvatar={setSelectedAvatarId}
-                  onChangeGenderFilter={setGenderFilter}
-                  onSave={handleSaveAvatar}
-                  onContinue={() => setStep("details")}
-                />
-              )}
-
-              {step === "details" && (
-                <DetailsScreen
-                  key='details'
-                  theme={theme}
-                  initialName={participant?.name || inviteLabel || ""}
-                  initialAddress={participant?.address || EMPTY_ADDRESS}
-                  initialHobbies={participant?.hobbies || []}
-                  initialAmazonWishlistUrl={
-                    participant?.amazonWishlistUrl || ""
-                  }
-                  saving={savingProfile}
-                  onSubmit={handleSaveDetails}
-                />
-              )}
-
-              {step === "hub" && participant && (
-                <Suspense key="CountdownAndRevealHub" fallback={<WorkshopScooterLoader variant="card" />}>
-                  <CountdownAndRevealHub
-                    key='hub'
+              }
+            >
+              <AnimatePresence mode='wait'>
+                {step === "returning" && participant && (
+                  <ReturningParticipantCard
+                    key='returning'
                     theme={theme}
                     event={event}
                     participant={participant}
-                    isLiveFirestoreEvent={isLiveFirestoreEvent}
-                    activeTab={hubTab}
-                    onChangeTab={setHubTab}
-                    celebrateOnMount={justJoinedCelebration}
-                    onCelebrationComplete={() => setJustJoinedCelebration(false)}
-                    onEditDetails={() => setStep("details")}
-                    onOpenGoldenSecretEnvelope={handleOpenGoldenSecretEnvelope}
+                    onEnterWorkshop={() => {
+                      setHubTab("home");
+                      setStep("hub");
+                    }}
+                    onViewDetails={() => setStep("details")}
+                    onSwitchAccount={() => void handleSwitchInvitationSession()}
                   />
-                </Suspense>
-              )}
-            </AnimatePresence>
+                )}
+
+                {step === "start" && (
+                  <StartScreen
+                    key='start'
+                    theme={theme}
+                    eventName={event.name}
+                    onStart={() => setStep("join")}
+                  />
+                )}
+
+                {step === "join" && (
+                  <JoinQuestionScreen
+                    key='join'
+                    theme={theme}
+                    onJoinYes={() => setStep("avatar")}
+                    onLeave={() => setStep("invitation")}
+                  />
+                )}
+
+                {step === "avatar" && (
+                  <AvatarScreen
+                    key='avatar'
+                    theme={theme}
+                    selectedAvatarId={selectedAvatarId}
+                    genderFilter={genderFilter}
+                    hasGoldenCrown={Boolean(
+                      participant?.hasGoldenDetectiveCrown,
+                    )}
+                    onSelectAvatar={setSelectedAvatarId}
+                    onChangeGenderFilter={setGenderFilter}
+                    onSave={handleSaveAvatar}
+                    onContinue={() => setStep("details")}
+                  />
+                )}
+
+                {step === "details" && (
+                  <DetailsScreen
+                    key='details'
+                    theme={theme}
+                    initialName={participant?.name || inviteLabel || ""}
+                    initialAddress={participant?.address || EMPTY_ADDRESS}
+                    initialHobbies={participant?.hobbies || []}
+                    initialAmazonWishlistUrl={
+                      participant?.amazonWishlistUrl || ""
+                    }
+                    saving={savingProfile}
+                    onSubmit={handleSaveDetails}
+                  />
+                )}
+
+                {step === "hub" && participant && (
+                  <Suspense
+                    key='CountdownAndRevealHub'
+                    fallback={<WorkshopScooterLoader variant='card' />}
+                  >
+                    <CountdownAndRevealHub
+                      key='hub'
+                      theme={theme}
+                      event={event}
+                      participant={participant}
+                      isLiveFirestoreEvent={isLiveFirestoreEvent}
+                      activeTab={hubTab}
+                      onChangeTab={setHubTab}
+                      celebrateOnMount={justJoinedCelebration}
+                      onCelebrationComplete={() =>
+                        setJustJoinedCelebration(false)
+                      }
+                      onEditDetails={() => setStep("details")}
+                      onOpenGoldenSecretEnvelope={
+                        handleOpenGoldenSecretEnvelope
+                      }
+                    />
+                  </Suspense>
+                )}
+              </AnimatePresence>
             </Suspense>
           </main>
 
@@ -1464,7 +1570,10 @@ export default function App() {
           featureName='Golden World'
           onReset={() => setGoldenWorldActive(false)}
         >
-          <Suspense key="GoldenWorldOverlay" fallback={<WorkshopScooterLoader variant="overlay" />}>
+          <Suspense
+            key='GoldenWorldOverlay'
+            fallback={<WorkshopScooterLoader variant='overlay' />}
+          >
             <GoldenWorldOverlay
               active={goldenWorldActive}
               participantName={participant.name}
@@ -1481,7 +1590,10 @@ export default function App() {
           featureName='My Christmas Groups'
           onReset={() => setShowMyGroups(false)}
         >
-          <Suspense key="MyChristmasGroupsModal" fallback={<WorkshopScooterLoader variant="overlay" />}>
+          <Suspense
+            key='MyChristmasGroupsModal'
+            fallback={<WorkshopScooterLoader variant='overlay' />}
+          >
             <MyChristmasGroupsModal
               activeGroupId={activeGroupId}
               savedGroups={savedGroups}
@@ -1491,7 +1603,9 @@ export default function App() {
                 void loadGroupSession(groupId);
               }}
               onJoinViaParsedInvite={handleParsedInvite}
-              onGroupsChanged={() => setSavedGroups(readSavedParticipantGroups())}
+              onGroupsChanged={() =>
+                setSavedGroups(readSavedParticipantGroups())
+              }
               onClose={() => setShowMyGroups(false)}
             />
           </Suspense>
@@ -1504,7 +1618,18 @@ export default function App() {
           featureName='Admin Console'
           onReset={() => setShowAdmin(false)}
         >
-          <Suspense key="AdminDashboard" fallback={<div role="status" aria-label="Loading admin panel" className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50"><Sparkles className="w-5 h-5 mx-auto mb-2 animate-spin text-amber-500" /></div>}>
+          <Suspense
+            key='AdminDashboard'
+            fallback={
+              <div
+                role='status'
+                aria-label='Loading admin panel'
+                className='fixed inset-0 z-[100] flex items-center justify-center bg-black/50'
+              >
+                <Sparkles className='w-5 h-5 mx-auto mb-2 animate-spin text-amber-500' />
+              </div>
+            }
+          >
             <AdminDashboard
               event={event}
               isLiveEvent={isLiveFirestoreEvent}
