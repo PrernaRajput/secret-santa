@@ -1457,7 +1457,7 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> =
                                     incomingAssignmentId ||
                                   incomingDelivery.eventId !== event.id;
                                 const stageInfo = getDeliveryStageInfo(
-                                  incomingDelivery?.stage || "preparing",
+                                  incomingAck?.status === "received" ? "delivered" : incomingDelivery?.stage || "preparing",
                                 );
                                 const stageIdx = Math.max(
                                   0,

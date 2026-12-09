@@ -414,6 +414,24 @@ html[data-anim-quality="low"] .globe-ornament-float {
   animation: waiting-center-bob 2.6s ease-in-out infinite;
 }
 
+/* Hide mobile scrollbar chrome without disabling touch or keyboard scrolling. */
+@media (width < 40rem) {
+  html,
+  html body,
+  html body * {
+    scrollbar-width: none;
+    scrollbar-gutter: auto;
+  }
+
+  html::-webkit-scrollbar,
+  html body::-webkit-scrollbar,
+  html body *::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .waiting-ring-spin,
   .waiting-center-bob {

@@ -98,6 +98,7 @@ export const DeliveryTrackerView: React.FC<DeliveryTrackerViewProps> = ({
     }
 
     setLoadingProgress(true);
+    setAck(null);
     const unsubProg = subscribeToDeliveryProgress(
       assignmentId,
       event.id,
@@ -179,7 +180,11 @@ export const DeliveryTrackerView: React.FC<DeliveryTrackerViewProps> = ({
     );
   }
 
-  const currentStage: DeliveryStage = progress?.stage || 'preparing';
+  // Receipt is authoritative for the recipient's display, without changing
+  // the sender's independently recorded checkpoints.
+  const currentStage: DeliveryStage = mode !== 'sender' && ack?.status === 'received'
+    ? 'delivered'
+    : progress?.stage || 'preparing';
   const stageInfo = getDeliveryStageInfo(currentStage);
   const currentStageIdx = Math.max(
     0,
