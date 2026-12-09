@@ -115,7 +115,7 @@ export const InvitationScreen: React.FC<InvitationScreenProps> = ({
           {/* Animated 3D Red Envelope with Heart Wax Seal */}
           <div
             ref={envelopeRef}
-            className={`relative flex items-end justify-center pb-4 my-2 transition-[height] duration-500 ${phase === "open" || phase === "letter" ? "h-80 sm:h-88" : "h-48 sm:h-56"}`}
+            className={`relative flex items-end justify-center transition-[height] duration-500 ${phase === "open" || phase === "letter" ? "h-80 sm:h-88" : "h-35 sm:h-56"}`}
           >
             {/* Sparkles on Open */}
             <AnimatePresence>
