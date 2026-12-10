@@ -1114,7 +1114,7 @@ export default function App() {
             {step === "hub" && participant ? (
               <nav
                 aria-label='Primary Views'
-                className='hidden lg:flex items-center p-1 rounded-full bg-black/35 backdrop-blur-md border border-white/20 shadow-md'
+                className='hidden lg:flex lg:ml-auto items-center p-1 rounded-full bg-black/35 backdrop-blur-md border border-white/20 shadow-md'
               >
                 <button
                   type='button'

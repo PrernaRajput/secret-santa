@@ -107,6 +107,7 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
   const [submitted, setSubmitted] = useState(false);
   const [errorAttempt, setErrorAttempt] = useState(0);
   const cardRef = useRef<HTMLDivElement>(null);
+  const headingRef = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const validation = participantFormSchema.safeParse({
     name,
@@ -141,6 +142,7 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
         scrollBox.scrollTop +
           target.getBoundingClientRect().top -
           scrollBox.getBoundingClientRect().top -
+          (window.matchMedia("(min-width: 640px)").matches ? (headingRef.current?.offsetHeight || 0) : 0) -
           24,
       ),
       behavior,
@@ -248,9 +250,14 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
             <ThemeCardTrim theme={theme} />
           </div>
 
-          {/* Fixed card header outside the scroll container so form scrolls smoothly on every device */}
           <div
-            className={`relative shrink-0 px-4 sm:px-8 py-3 sm:py-4 text-center space-y-1 border-b border-black/10 ${theme === "chocolate" ? "bg-[#fdf3e3]" : theme === "funny" ? "bg-[#fffaf0]" : "bg-white"}`}
+            ref={cardRef}
+            className='flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch]'
+          >
+          {/* Header scrolls on mobile and stays sticky on larger screens */}
+          <div
+            ref={headingRef}
+            className={`relative sm:sticky sm:top-0 z-20 shrink-0 px-4 sm:px-8 py-3 sm:py-4 text-center space-y-1 border-b border-black/10 ${theme === "chocolate" ? "bg-[#fdf3e3]" : theme === "funny" ? "bg-[#fffaf0]" : "bg-white"}`}
           >
             {onBack && (
               <div className='flex justify-start mb-1 sm:mb-0 sm:absolute sm:left-6 sm:top-1/2 sm:-translate-y-1/2'>
@@ -278,10 +285,6 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
             </p>
           </div>
 
-          <div
-            ref={cardRef}
-            className='flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch]'
-          >
             <ErrorContext.Provider value={fieldErrors}>
               <form
                 ref={formRef}
