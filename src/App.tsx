@@ -1,4 +1,4 @@
-import {lazy, Suspense, useCallback, useEffect, useRef, useState} from "react";
+import {Suspense, useCallback, useEffect, useRef, useState} from "react";
 import {AnimatePresence, motion} from "motion/react";
 import {
   BookOpen,
@@ -55,37 +55,38 @@ import {
   setAnimationQualityPreference,
   useAnimationQuality,
 } from "./utils/performanceQuality";
+import {lazyWithRetry} from "./utils/lazyWithRetry";
 const loadStartScreen = () =>
   import("./features/start/StartScreen").then((m) => ({
     default: m.StartScreen,
   }));
-const StartScreen = lazy(loadStartScreen);
+const StartScreen = lazyWithRetry(loadStartScreen);
 const loadJoinQuestionScreen = () =>
   import("./features/participation/JoinQuestionScreen").then((m) => ({
     default: m.JoinQuestionScreen,
   }));
-const JoinQuestionScreen = lazy(loadJoinQuestionScreen);
+const JoinQuestionScreen = lazyWithRetry(loadJoinQuestionScreen);
 const loadAvatarScreen = () =>
   import("./features/avatars/AvatarScreen").then((m) => ({
     default: m.AvatarScreen,
   }));
-const AvatarScreen = lazy(loadAvatarScreen);
+const AvatarScreen = lazyWithRetry(loadAvatarScreen);
 const loadDetailsScreen = () =>
   import("./features/onboarding/DetailsScreen").then((m) => ({
     default: m.DetailsScreen,
   }));
-const DetailsScreen = lazy(loadDetailsScreen);
+const DetailsScreen = lazyWithRetry(loadDetailsScreen);
 const loadRevealHub = () =>
   import("./features/countdown/CountdownAndRevealHub").then((module) => ({
     default: module.CountdownAndRevealHub,
   }));
-const CountdownAndRevealHub = lazy(loadRevealHub);
-const AdminDashboard = lazy(() =>
+const CountdownAndRevealHub = lazyWithRetry(loadRevealHub);
+const AdminDashboard = lazyWithRetry(() =>
   import("./features/admin/AdminDashboard").then((module) => ({
     default: module.AdminDashboard,
   })),
 );
-const GoldenWorldOverlay = lazy(() =>
+const GoldenWorldOverlay = lazyWithRetry(() =>
   import("./components/secret/GoldenWorldOverlay").then((module) => ({
     default: module.GoldenWorldOverlay,
   })),
@@ -104,7 +105,7 @@ import {
   saveParticipantGroupSession,
   upsertGroupMembership,
 } from "./services/rbacService";
-const MyChristmasGroupsModal = lazy(() =>
+const MyChristmasGroupsModal = lazyWithRetry(() =>
   import("./features/groups/MyChristmasGroupsModal").then((module) => ({
     default: module.MyChristmasGroupsModal,
   })),
@@ -1615,6 +1616,7 @@ export default function App() {
       {participant && goldenWorldActive && (
         <FeatureErrorBoundary
           featureName='Golden World'
+          overlay
           onReset={() => setGoldenWorldActive(false)}
         >
           <Suspense
@@ -1635,6 +1637,7 @@ export default function App() {
       {showMyGroups && (
         <FeatureErrorBoundary
           featureName='My Christmas Groups'
+          overlay
           onReset={() => setShowMyGroups(false)}
         >
           <Suspense
@@ -1663,6 +1666,7 @@ export default function App() {
       {showAdmin && (
         <FeatureErrorBoundary
           featureName='Admin Console'
+          overlay
           onReset={() => setShowAdmin(false)}
         >
           <Suspense
