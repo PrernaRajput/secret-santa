@@ -41,7 +41,10 @@ import {WorkshopScooterLoader} from "./components/loading/WorkshopScooterLoader"
 import {THEME_CONFIGS} from "./components/themes/ThemeConfig";
 import {ThemeBackdrop} from "./components/themes/ThemeBackdrop";
 import {ThemeCarousel} from "./components/themes/ThemeCarousel";
-import {MobileBottomDock} from "./components/mobile/MobileBottomDock";
+import {
+  MobileBottomDock,
+  MobileThemeBottomDock,
+} from "./components/mobile/MobileBottomDock";
 import {InvitationScreen} from "./features/invitation/InvitationScreen";
 import {ReturningParticipantCard} from "./features/invitation/ReturningParticipantCard";
 import {getAvatarById, isAvatarId} from "./data/avatars";
@@ -1448,7 +1451,7 @@ export default function App() {
                 : step === "details"
                   ? "justify-start overflow-hidden pb-4 md:justify-center md:pb-30"
                   : step === "avatar"
-                    ? "justify-start overflow-hidden pb-28 md:justify-center md:pb-30"
+                    ? "justify-start overflow-hidden pb-22 md:justify-center md:pb-30"
                     : "justify-center pb-30"
             }`}
           >
@@ -1565,14 +1568,24 @@ export default function App() {
             </Suspense>
           </main>
 
-          {/* Persistent Semicircular 3-Theme Carousel & Required Footer (hidden on mobile hub & details form) */}
+          {/* Persistent Semicircular 3-Theme Carousel & Required Footer (hidden on mobile hub, avatar & details) */}
           <div
             className={
-              step === "hub" || step === "details" ? "hidden md:block" : ""
+              step === "hub" || step === "details" || step === "avatar"
+                ? "hidden md:block"
+                : ""
             }
           >
             <ThemeCarousel theme={theme} onSelectTheme={handleSelectTheme} />
           </div>
+
+          {/* Mobile Cozy Snowy Bottom Theme Dock (< md, avatar select view) */}
+          {step === "avatar" && (
+            <MobileThemeBottomDock
+              theme={theme}
+              onSelectTheme={handleSelectTheme}
+            />
+          )}
 
           {/* Mobile Cozy Snowy Bottom Navigation Dock (< md, hub view) */}
           {step === "hub" && participant && (
