@@ -137,7 +137,7 @@ export const AvatarScreen: React.FC<AvatarScreenProps> = React.memo(
                 </button>
               </div>
             )}
-            <div>
+            <div style={{margin: 'auto'}}>
               <h1
                 className={`font-display text-2xl sm:text-4xl font-bold leading-tight ${cfg.cardText}`}
               >
