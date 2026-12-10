@@ -1988,7 +1988,7 @@ export async function upsertGroupMembership(
       profile.address.state.trim() &&
       profile.address.postalCode.trim()
   );
-  const profileComplete = Boolean(profile.name.trim() && profile.hobbies.length > 0);
+  const profileComplete = Boolean(profile.name.trim() && profile.hobbies.length >= 3);
   try {
     const snap = await getDoc(ref);
     if (!snap.exists()) {

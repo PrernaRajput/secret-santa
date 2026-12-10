@@ -307,7 +307,7 @@ export const HANDBOOK_SECTIONS: HandbookSection[] = [
               ],
               [
                 "Gift clues/interests",
-                "Choose between one and five interests; add a custom clue if needed.",
+                "Choose between three and five interests; add a custom clue if needed.",
                 "Yes",
               ],
             ],

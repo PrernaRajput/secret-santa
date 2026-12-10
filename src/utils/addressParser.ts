@@ -40,7 +40,7 @@ export const participantFormSchema = z.object({
   address: participantAddressSchema,
   hobbies: z
     .array(z.string().trim().min(1).max(40))
-    .min(1, 'Pick at least 1 hobby clue for your Secret Santa!')
+    .min(3, 'Pick at least 3 hobby clues for your Secret Santa!')
     .max(5, 'Whoa! Santa only has room for 5 clues!'),
 });
 

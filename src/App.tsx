@@ -1328,7 +1328,10 @@ export default function App() {
 
               {/* Tablet Kebab Navigation Dropdown (phones use MobileBottomDock) */}
               {step === "hub" && participant && (
-                <div ref={mobileNavRef} className='relative hidden md:block lg:hidden'>
+                <div
+                  ref={mobileNavRef}
+                  className='relative hidden md:block lg:hidden'
+                >
                   <button
                     type='button'
                     onClick={() => {
@@ -1528,9 +1531,7 @@ export default function App() {
                       participant?.amazonWishlistUrl || ""
                     }
                     saving={savingProfile}
-                    backLabel={
-                      participant?.hasJoined ? "Back to Hub" : "Back to Avatar"
-                    }
+                    backLabel={participant?.hasJoined ? "Back" : "Back"}
                     onBack={() =>
                       setStep(participant?.hasJoined ? "hub" : "avatar")
                     }

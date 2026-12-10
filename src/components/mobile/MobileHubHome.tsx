@@ -348,7 +348,7 @@ export const MobileHubProgressAndActions: React.FC<{
       },
       {
         label: 'Pick your hobbies & gift clues',
-        done: participant.hobbies.length > 0,
+        done: participant.hobbies.length >= 3,
       },
       {
         label: 'Get matched (by organizer)',

@@ -149,7 +149,7 @@ service cloud.firestore {
 
     function isValidHobbies(hobbies) {
       return hobbies is list
-        && hobbies.size() >= 1
+        && hobbies.size() >= 3
         && hobbies.size() <= 5
         && hobbies[0] is string
         && hobbies[0].size() >= 1

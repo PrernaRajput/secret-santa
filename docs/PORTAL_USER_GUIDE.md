@@ -97,7 +97,7 @@ The **Your Details** heading stays visible while you scroll the form. Complete t
 | Phone                 | A reachable delivery phone number, using digits only.                    | Yes       |
 | Delivery instructions | Useful directions, such as which gate or reception desk to use.          | No        |
 | Wishlist link         | A wishlist link that your Santa can open.                                | No        |
-| Gift clues/interests  | Choose between one and five interests; add a custom clue if needed.      | Yes       |
+| Gift clues/interests  | Choose between three and five interests; add a custom clue if needed.      | Yes       |
 
 Enter accurate contact information even though messages inside the anonymous mailbox block phone numbers and email addresses. Delivery details and anonymous chat serve different purposes.
 

@@ -37,7 +37,7 @@ export const AvatarScreen: React.FC<AvatarScreenProps> = React.memo(
     selectedAvatarId,
     genderFilter,
     hasGoldenCrown = false,
-    backLabel = "Back",
+    backLabel = "",
     onBack,
     onSelectAvatar,
     onChangeGenderFilter,
@@ -121,7 +121,7 @@ export const AvatarScreen: React.FC<AvatarScreenProps> = React.memo(
 
           {/* Header matching DetailsScreen */}
           <header
-            className={`relative shrink-0 px-4 sm:px-8 py-3 sm:py-4 text-center space-y-1 border-b border-black/10 ${headerBgClass}`}
+            className={`relative flex gap-2 shrink-0 sm:px-8 py-3 sm:py-4 items-center text-center border-b border-black/10 ${headerBgClass}`}
           >
             {onBack && (
               <div className='flex justify-start mb-1 sm:mb-0 sm:absolute sm:left-6 sm:top-1/2 sm:-translate-y-1/2'>
@@ -131,22 +131,22 @@ export const AvatarScreen: React.FC<AvatarScreenProps> = React.memo(
                     playPopSound();
                     onBack();
                   }}
-                  className={`min-h-[36px] px-3 py-1 rounded-full text-xs font-bold inline-flex items-center gap-1 cursor-pointer transition-colors ${cfg.secondaryBtnClass}`}
+                  className={`h-fit px-3 py-1 rounded-full text-xs font-bold inline-flex items-center gap-1 cursor-pointer transition-colors ${cfg.secondaryBtnClass}`}
                 >
                   <ArrowLeft className='w-3.5 h-3.5' />
-                  {backLabel}
                 </button>
               </div>
             )}
-            <h1
-              className={`font-display text-2xl sm:text-4xl font-bold leading-tight ${cfg.cardText}`}
-            >
-              Choose your avatar
-            </h1>
-            <p className={`text-xs sm:text-sm leading-snug ${cfg.mutedText}`}>
-              Pick the character that looks most like you · Switch categories
-              below
-            </p>
+            <div>
+              <h1
+                className={`font-display text-2xl sm:text-4xl font-bold leading-tight ${cfg.cardText}`}
+              >
+                Choose your avatar
+              </h1>
+              <p className={`text-xs sm:text-sm leading-snug ${cfg.mutedText}`}>
+                Pick your look! Switch categories to explore ✨
+              </p>
+            </div>
           </header>
 
           {/* Category Switcher + Scrollable Avatar Grid */}
@@ -275,7 +275,7 @@ export const AvatarScreen: React.FC<AvatarScreenProps> = React.memo(
                       contentVisibility: "auto",
                       containIntrinsicSize: "96px 112px",
                     }}
-                    className={`relative rounded-2xl p-2 flex flex-col items-center gap-1.5 border-2 cursor-pointer transition-transform duration-150 hover:scale-[1.03] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 ${
+                    className={`relative rounded-2xl p-2 flex flex-col items-center border-2 cursor-pointer transition-transform duration-150 hover:scale-[1.03] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 ${
                       selected
                         ? "border-rose-500 bg-rose-50/90 shadow-lg shadow-rose-500/20 ring-2 ring-amber-300"
                         : "border-black/5 bg-white/75 hover:bg-white hover:border-black/15"
@@ -317,7 +317,9 @@ export const AvatarScreen: React.FC<AvatarScreenProps> = React.memo(
                   hasGoldenCrown={hasGoldenCrown}
                 />
                 <div className='text-left min-w-0'>
-                  <p className={`text-[11px] sm:text-xs font-medium ${cfg.mutedText}`}>
+                  <p
+                    className={`text-[10px] sm:text-xs font-medium ${cfg.mutedText}`}
+                  >
                     Selected Character
                   </p>
                   <p
@@ -335,7 +337,10 @@ export const AvatarScreen: React.FC<AvatarScreenProps> = React.memo(
               >
                 {saved ? (
                   <>
-                    <Check className='w-4 h-4 sm:w-5 sm:h-5' aria-hidden='true' />
+                    <Check
+                      className='w-4 h-4 sm:w-5 sm:h-5'
+                      aria-hidden='true'
+                    />
                     Saved!
                   </>
                 ) : saving ? (
@@ -343,7 +348,10 @@ export const AvatarScreen: React.FC<AvatarScreenProps> = React.memo(
                 ) : (
                   <>
                     Save avatar
-                    <ArrowRight className='w-4 h-4 sm:w-5 sm:h-5' aria-hidden='true' />
+                    <ArrowRight
+                      className='w-4 h-4 sm:w-5 sm:h-5'
+                      aria-hidden='true'
+                    />
                   </>
                 )}
               </button>
@@ -356,7 +364,10 @@ export const AvatarScreen: React.FC<AvatarScreenProps> = React.memo(
               </div>
             </div>
             {error && (
-              <p role='alert' className='text-xs sm:text-sm font-medium text-red-800 text-center mt-2'>
+              <p
+                role='alert'
+                className='text-xs sm:text-sm font-medium text-red-800 text-center mt-2'
+              >
                 {error}
               </p>
             )}
