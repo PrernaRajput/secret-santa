@@ -350,7 +350,6 @@ export function subscribeToAnonymousConversation(
       onMessages(sortMessagesChronologically(list));
     },
     (err) => {
-      console.error('Mailbox realtime listener error:', err);
       onError?.('Could not sync live mailbox messages. Check your connection and try again.');
     }
   );
@@ -1606,7 +1605,6 @@ export async function recordElfDiscovery(params: {
     if (raceExisting) {
       return raceExisting;
     }
-    console.error('Failed to persist Hidden Elf discovery to Firestore:', err);
     throw err;
   }
 }
@@ -1989,7 +1987,6 @@ export async function submitSessionRecoveryRequest(params: {
       requestPayload
     ).catch(() => undefined);
   } catch (err) {
-    console.error('Session recovery request write failed:', err);
     return {
       ok: false,
       message:

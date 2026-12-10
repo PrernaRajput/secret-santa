@@ -1,3 +1,4 @@
+import { recordDiagnosticEvent } from '../../utils/diagnostics';
 import React from 'react';
 import { RefreshCw, AlertTriangle } from 'lucide-react';
 import { formatFriendlyFirestoreError } from '../../services/firebase';
@@ -43,7 +44,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, State> {
   }
 
   componentDidCatch(error: Error) {
-    console.error('Secret Santa ErrorBoundary caught:', error);
+    recordDiagnosticEvent('error', 'ReactErrorBoundary', undefined, error.message);
   }
 
   handleRetry = () => {
