@@ -1444,10 +1444,12 @@ export default function App() {
           <main
             className={`relative z-10 flex-1 min-h-0 w-full px-3.5 sm:px-6 pt-1 sm:pt-2 flex flex-col ${
               step === "hub"
-                ? "justify-start pb-22 md:pb-30"
+                ? "justify-start overflow-hidden pb-22 md:pb-30"
                 : step === "details"
-                  ? "justify-start pb-4 md:justify-center md:pb-30"
-                  : "justify-center pb-30"
+                  ? "justify-start overflow-hidden pb-4 md:justify-center md:pb-30"
+                  : step === "avatar"
+                    ? "justify-start overflow-hidden pb-28 md:justify-center md:pb-30"
+                    : "justify-center pb-30"
             }`}
           >
             <Suspense
@@ -1501,6 +1503,10 @@ export default function App() {
                     hasGoldenCrown={Boolean(
                       participant?.hasGoldenDetectiveCrown,
                     )}
+                    backLabel={participant?.hasJoined ? "Back to Hub" : "Back"}
+                    onBack={() =>
+                      setStep(participant?.hasJoined ? "hub" : "join")
+                    }
                     onSelectAvatar={setSelectedAvatarId}
                     onChangeGenderFilter={setGenderFilter}
                     onSave={handleSaveAvatar}

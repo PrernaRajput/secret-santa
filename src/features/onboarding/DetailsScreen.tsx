@@ -107,7 +107,6 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
   const [submitted, setSubmitted] = useState(false);
   const [errorAttempt, setErrorAttempt] = useState(0);
   const cardRef = useRef<HTMLDivElement>(null);
-  const headingRef = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const validation = participantFormSchema.safeParse({
     name,
@@ -125,30 +124,27 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
   }
   useLayoutEffect(() => {
     if (!errorAttempt) return;
-    const card = cardRef.current;
+    const scrollBox = cardRef.current;
     const target = formRef.current?.querySelector<HTMLElement>(
       '[aria-invalid="true"], [data-submit-error]',
     );
-    if (!card || !target) return;
+    if (!scrollBox || !target) return;
     const behavior: ScrollBehavior = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches
       ? "auto"
       : "smooth";
     target.focus({preventScroll: true});
-    if (card.scrollHeight > card.clientHeight + 8) {
-      card.scrollTo({
-        top:
-          card.scrollTop +
+    scrollBox.scrollTo({
+      top: Math.max(
+        0,
+        scrollBox.scrollTop +
           target.getBoundingClientRect().top -
-          card.getBoundingClientRect().top -
-          (headingRef.current?.offsetHeight || 0) -
+          scrollBox.getBoundingClientRect().top -
           24,
-        behavior,
-      });
-    } else {
-      target.scrollIntoView({behavior, block: "center"});
-    }
+      ),
+      behavior,
+    });
   }, [errorAttempt]);
 
   const showMaxHobbyToast = () => {
@@ -239,60 +235,65 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
         animate={{opacity: 1, y: 0}}
         exit={{opacity: 0, y: -14}}
         transition={{duration: 0.35}}
-        className='w-full max-w-3xl flex-1 min-h-0 mx-auto flex flex-col items-center overflow-hidden sm:overflow-visible'
+        className='w-full max-w-3xl flex-1 min-h-0 h-full mx-auto flex flex-col items-center overflow-hidden'
       >
         <div className='shrink-0'>
           <FestiveCharacters theme={theme} mood='happy' compact />
         </div>
 
         <div
-          ref={cardRef}
-          className={`w-full flex-1 min-h-0 rounded-[24px] sm:rounded-[28px] overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y scroll-pb-6 -mt-3 ${cfg.cardClass}`}
+          className={`w-full flex-1 min-h-0 flex flex-col rounded-[24px] sm:rounded-[28px] overflow-hidden -mt-3 ${cfg.cardClass}`}
         >
-          <ThemeCardTrim theme={theme} />
+          <div className='shrink-0'>
+            <ThemeCardTrim theme={theme} />
+          </div>
 
-          <ErrorContext.Provider value={fieldErrors}>
-            <form
-              ref={formRef}
-              onSubmit={handleSubmit}
-              className='px-4 pb-6 pt-0 sm:px-8 sm:pb-8 sm:pt-0 space-y-5 sm:space-y-7'
-              noValidate
-            >
-              <p role='status' className='sr-only'>
-                {submitted && Object.keys(fieldErrors).length > 0
-                  ? `Please correct ${Object.keys(fieldErrors).length} fields below.`
-                  : ""}
-              </p>
-              {/* Header (scrolls naturally on mobile for maximum form room; sticky on sm+ desktop) */}
-              <div
-                ref={headingRef}
-                className={`sm:sticky sm:top-0 z-20 -mx-4 sm:-mx-8 px-4 sm:px-8 py-3.5 sm:py-4 text-center space-y-1 border-b border-black/10 sm:shadow-sm ${theme === "chocolate" ? "bg-[#fdf3e3]" : theme === "funny" ? "bg-[#fffaf0]" : "bg-white"}`}
-              >
-                {onBack && (
-                  <div className='flex justify-start mb-1 sm:mb-0 sm:absolute sm:left-6 sm:top-1/2 sm:-translate-y-1/2'>
-                    <button
-                      type='button'
-                      onClick={() => {
-                        playPopSound();
-                        onBack();
-                      }}
-                      className={`min-h-[36px] px-3 py-1 rounded-full text-xs font-bold inline-flex items-center gap-1 cursor-pointer transition-colors ${cfg.secondaryBtnClass}`}
-                    >
-                      <ArrowLeft className='w-3.5 h-3.5' />
-                      {backLabel}
-                    </button>
-                  </div>
-                )}
-                <h1
-                  className={`font-display text-2xl sm:text-4xl font-bold leading-tight ${cfg.cardText}`}
+          {/* Fixed card header outside the scroll container so form scrolls smoothly on every device */}
+          <div
+            className={`relative shrink-0 px-4 sm:px-8 py-3 sm:py-4 text-center space-y-1 border-b border-black/10 ${theme === "chocolate" ? "bg-[#fdf3e3]" : theme === "funny" ? "bg-[#fffaf0]" : "bg-white"}`}
+          >
+            {onBack && (
+              <div className='flex justify-start mb-1 sm:mb-0 sm:absolute sm:left-6 sm:top-1/2 sm:-translate-y-1/2'>
+                <button
+                  type='button'
+                  onClick={() => {
+                    playPopSound();
+                    onBack();
+                  }}
+                  className={`min-h-[36px] px-3 py-1 rounded-full text-xs font-bold inline-flex items-center gap-1 cursor-pointer transition-colors ${cfg.secondaryBtnClass}`}
                 >
-                  Your Details
-                </h1>
-                <p className={`text-xs sm:text-sm leading-snug ${cfg.mutedText}`}>
-                  Tell Santa where to send the magic &amp; drop up to 5 gift
-                  clues ✨
-                </p>
+                  <ArrowLeft className='w-3.5 h-3.5' />
+                  {backLabel}
+                </button>
               </div>
+            )}
+            <h1
+              className={`font-display text-2xl sm:text-4xl font-bold leading-tight ${cfg.cardText}`}
+            >
+              Your Details
+            </h1>
+            <p className={`text-xs sm:text-sm leading-snug ${cfg.mutedText}`}>
+              Tell Santa where to send the magic &amp; drop up to 5 gift clues
+              ✨
+            </p>
+          </div>
+
+          <div
+            ref={cardRef}
+            className='flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch]'
+          >
+            <ErrorContext.Provider value={fieldErrors}>
+              <form
+                ref={formRef}
+                onSubmit={handleSubmit}
+                className='px-4 pt-4 pb-8 sm:px-8 sm:pt-6 sm:pb-8 space-y-5 sm:space-y-7'
+                noValidate
+              >
+                <p role='status' className='sr-only'>
+                  {submitted && Object.keys(fieldErrors).length > 0
+                    ? `Please correct ${Object.keys(fieldErrors).length} fields below.`
+                    : ""}
+                </p>
 
               {/* Section 1: Name & Delivery Address */}
               <div className='space-y-4'>
@@ -693,8 +694,9 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
                   {!saving && <ArrowRight className='w-5 h-5' />}
                 </motion.button>
               </div>
-            </form>
-          </ErrorContext.Provider>
+              </form>
+            </ErrorContext.Provider>
+          </div>
         </div>
       </motion.section>
     </>

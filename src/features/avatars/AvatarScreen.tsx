@@ -1,6 +1,6 @@
 import React, {useEffect, useMemo, useState} from "react";
 import {motion} from "motion/react";
-import {ArrowRight, Check} from "lucide-react";
+import {ArrowLeft, ArrowRight, Check} from "lucide-react";
 import type {GenderCategory, ThemeId} from "../../types/secretSanta";
 import {AVATARS, getAvatarById, isAvatarId} from "../../data/avatars";
 import {AvatarGraphic} from "../../components/avatars/AvatarGraphic";
@@ -17,17 +17,13 @@ interface AvatarScreenProps {
   selectedAvatarId: string;
   genderFilter: GenderCategory;
   hasGoldenCrown?: boolean;
+  backLabel?: string;
+  onBack?: () => void;
   onSelectAvatar: (avatarId: string) => void;
   onChangeGenderFilter: (filter: GenderCategory) => void;
   onSave?: () => Promise<void>;
   onContinue: () => void;
 }
-
-const CATEGORY_COUNTS = {
-  female: AVATARS.filter((a) => a.category === "female").length,
-  male: AVATARS.filter((a) => a.category === "male").length,
-  neutral: AVATARS.filter((a) => a.category === "neutral").length,
-};
 
 const TABS = [
   {id: "female", label: `Female`},
@@ -41,6 +37,8 @@ export const AvatarScreen: React.FC<AvatarScreenProps> = React.memo(
     selectedAvatarId,
     genderFilter,
     hasGoldenCrown = false,
+    backLabel = "Back",
+    onBack,
     onSelectAvatar,
     onChangeGenderFilter,
     onSave,
@@ -97,35 +95,64 @@ export const AvatarScreen: React.FC<AvatarScreenProps> = React.memo(
       }
     };
 
+    const headerBgClass =
+      theme === "chocolate"
+        ? "bg-[#fdf3e3]"
+        : theme === "funny"
+          ? "bg-[#fffaf0]"
+          : "bg-white";
+
     return (
       <motion.section
         aria-label='Choose your avatar'
         initial={skipMotion ? false : {opacity: 0, y: 12}}
         animate={{opacity: 1, y: 0}}
-        className='avatar-layout w-full max-w-3xl min-h-0 mx-auto flex flex-col items-center'
+        className='w-full max-w-3xl flex-1 min-h-0 h-full mx-auto flex flex-col items-center overflow-hidden'
       >
         <div className='shrink-0'>
           <FestiveCharacters theme={theme} mood='happy' compact />
         </div>
         <div
-          className={`avatar-layout-card w-full min-h-0 rounded-[28px] overflow-hidden -mt-3 ${cfg.cardClass}`}
+          className={`w-full flex-1 min-h-0 flex flex-col rounded-[24px] sm:rounded-[28px] overflow-hidden -mt-3 ${cfg.cardClass}`}
         >
-          <ThemeCardTrim theme={theme} />
-          <div className='avatar-scroll-content p-5 sm:p-8 gap-5'>
-            <header className='text-center space-y-1.5'>
-              <h1
-                className={`font-display text-3xl sm:text-4xl font-bold ${cfg.cardText}`}
-              >
-                Choose your avatar
-              </h1>
-              <p className={`text-sm ${cfg.mutedText}`}>
-                Pick the character that looks most like you · Switch categories
-                below
-              </p>
-            </header>
+          <div className='shrink-0'>
+            <ThemeCardTrim theme={theme} />
+          </div>
 
+          {/* Header matching DetailsScreen */}
+          <header
+            className={`relative shrink-0 px-4 sm:px-8 py-3 sm:py-4 text-center space-y-1 border-b border-black/10 ${headerBgClass}`}
+          >
+            {onBack && (
+              <div className='flex justify-start mb-1 sm:mb-0 sm:absolute sm:left-6 sm:top-1/2 sm:-translate-y-1/2'>
+                <button
+                  type='button'
+                  onClick={() => {
+                    playPopSound();
+                    onBack();
+                  }}
+                  className={`min-h-[36px] px-3 py-1 rounded-full text-xs font-bold inline-flex items-center gap-1 cursor-pointer transition-colors ${cfg.secondaryBtnClass}`}
+                >
+                  <ArrowLeft className='w-3.5 h-3.5' />
+                  {backLabel}
+                </button>
+              </div>
+            )}
+            <h1
+              className={`font-display text-2xl sm:text-4xl font-bold leading-tight ${cfg.cardText}`}
+            >
+              Choose your avatar
+            </h1>
+            <p className={`text-xs sm:text-sm leading-snug ${cfg.mutedText}`}>
+              Pick the character that looks most like you · Switch categories
+              below
+            </p>
+          </header>
+
+          {/* Category Switcher + Scrollable Avatar Grid */}
+          <div className='flex-1 min-h-0 flex flex-col px-4 pt-3 pb-2 sm:px-8 sm:pt-5 sm:pb-3 gap-3 sm:gap-4 overflow-hidden'>
             <div
-              className='flex flex-nowrap items-center justify-evenly gap-1 overflow-x-auto sm:flex-wrap sm:justify-center sm:gap-2 sm:overflow-visible'
+              className='shrink-0 grid grid-cols-3 sm:flex sm:flex-wrap sm:justify-center gap-2'
               role='radiogroup'
               aria-label='Avatar style'
               onKeyDown={(e) => {
@@ -159,10 +186,13 @@ export const AvatarScreen: React.FC<AvatarScreenProps> = React.memo(
                   role='radio'
                   aria-checked={category === id}
                   tabIndex={category === id ? 0 : -1}
-                  className={`shrink-0 h-8 min-h-8 sm:h-auto sm:min-h-[40px] px-4 py-0 sm:py-1.5 rounded-full text-sm font-semibold border cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 ${
+                  className={`min-h-[38px] sm:min-h-[40px] px-3 sm:px-5 py-1.5 rounded-full text-[13px] sm:text-sm font-semibold border cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 ${
                     category === id ? cfg.chipSelectedClass : cfg.chipIdleClass
                   }`}
-                  onClick={() => onChangeGenderFilter(id)}
+                  onClick={() => {
+                    playPopSound();
+                    onChangeGenderFilter(id);
+                  }}
                 >
                   {label}
                 </button>
@@ -176,7 +206,7 @@ export const AvatarScreen: React.FC<AvatarScreenProps> = React.memo(
 
             <div
               key={category}
-              className='avatar-grid-scroll grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3 sm:gap-3.5'
+              className='avatar-grid-scroll flex-1 min-h-0 grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2.5 sm:gap-3.5'
               role='radiogroup'
               aria-label={`${TABS.find((t) => t.id === category)?.label} avatars`}
               aria-describedby='avatar-keyboard-help'
@@ -272,21 +302,26 @@ export const AvatarScreen: React.FC<AvatarScreenProps> = React.memo(
                 );
               })}
             </div>
+          </div>
 
-            <div className='pt-2 flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-black/10'>
-              <div className='flex items-center gap-3'>
+          {/* Pinned Footer with Selected Character + Save Button */}
+          <div
+            className={`shrink-0 px-4 py-3 sm:px-8 sm:py-4 border-t border-black/10 ${headerBgClass}`}
+          >
+            <div className='flex items-center justify-between gap-3'>
+              <div className='flex items-center gap-2.5 sm:gap-3 min-w-0'>
                 <AvatarGraphic
                   avatarId={active.id}
                   size={48}
-                  className='w-12 h-12 shrink-0'
+                  className='w-11 h-11 sm:w-12 sm:h-12 shrink-0'
                   hasGoldenCrown={hasGoldenCrown}
                 />
-                <div className='text-left'>
-                  <p className={`text-xs font-medium ${cfg.mutedText}`}>
+                <div className='text-left min-w-0'>
+                  <p className={`text-[11px] sm:text-xs font-medium ${cfg.mutedText}`}>
                     Selected Character
                   </p>
                   <p
-                    className={`font-display font-bold text-base ${cfg.cardText}`}
+                    className={`font-display font-bold text-sm sm:text-base truncate ${cfg.cardText}`}
                   >
                     {active.name}
                   </p>
@@ -294,20 +329,21 @@ export const AvatarScreen: React.FC<AvatarScreenProps> = React.memo(
               </div>
               <button
                 type='button'
-                className={`w-full sm:w-auto min-w-[210px] min-h-[52px] px-7 py-3 rounded-full font-display text-lg font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-transform duration-150 hover:scale-[1.02] active:scale-[0.98] disabled:opacity-70 ${cfg.primaryBtnClass}`}
+                className={`shrink-0 sm:min-w-[210px] min-h-[48px] sm:min-h-[52px] px-5 sm:px-7 py-2.5 sm:py-3 rounded-full font-display text-base sm:text-lg font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-transform duration-150 hover:scale-[1.02] active:scale-[0.98] disabled:opacity-70 ${cfg.primaryBtnClass}`}
                 disabled={saving || saved}
                 onClick={() => void save()}
               >
                 {saved ? (
                   <>
-                    <Check aria-hidden='true' /> Avatar saved!
+                    <Check className='w-4 h-4 sm:w-5 sm:h-5' aria-hidden='true' />
+                    Saved!
                   </>
                 ) : saving ? (
                   "Saving…"
                 ) : (
                   <>
                     Save avatar
-                    <ArrowRight className='w-5 h-5' aria-hidden='true' />
+                    <ArrowRight className='w-4 h-4 sm:w-5 sm:h-5' aria-hidden='true' />
                   </>
                 )}
               </button>
@@ -320,7 +356,7 @@ export const AvatarScreen: React.FC<AvatarScreenProps> = React.memo(
               </div>
             </div>
             {error && (
-              <p role='alert' className='text-red-800 text-center mt-3'>
+              <p role='alert' className='text-xs sm:text-sm font-medium text-red-800 text-center mt-2'>
                 {error}
               </p>
             )}
