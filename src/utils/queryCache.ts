@@ -106,7 +106,7 @@ export async function cachedQuery<T>(
 
   const request = fetcher()
     .then((result) => {
-      if (!options?.shouldCache || options.shouldCache(result)) {
+      if (inFlight.get(key) === request && (!options?.shouldCache || options.shouldCache(result))) {
         setCachedValue(key, result, ttlMs);
       }
       return result;

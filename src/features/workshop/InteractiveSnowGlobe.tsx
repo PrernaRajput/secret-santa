@@ -277,6 +277,7 @@ export const InteractiveSnowGlobe: React.FC<InteractiveSnowGlobeProps> = React.m
 
     const persistDecorations = useCallback(
       async (next: SnowGlobePlacedOrnament[], previous: SnowGlobePlacedOrnament[]) => {
+        if (JSON.stringify(next) === JSON.stringify(previous)) return;
         setSaving(true);
         setSaveError(null);
         try {

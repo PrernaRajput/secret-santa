@@ -1653,18 +1653,7 @@ export async function saveGingerbreadDesign(
     return full;
   }
   const ref = doc(db, 'gingerbreadDesigns', design.participantKey);
-  const snap = await getDoc(ref);
-  if (!snap.exists()) {
-    await setDoc(ref, { ...clean, updatedAt: serverTimestamp() });
-  } else {
-    await updateDoc(ref, {
-      shape: clean.shape,
-      icingColor: clean.icingColor,
-      decorations: clean.decorations,
-      isPublicProfileDecor: clean.isPublicProfileDecor,
-      updatedAt: serverTimestamp(),
-    });
-  }
+  await setDoc(ref, { ...clean, updatedAt: serverTimestamp() }, { merge: true });
   invalidateCacheKey(`workshop:gingerbread:${uidScope()}:${design.participantKey}`);
   return full;
 }
@@ -1925,20 +1914,12 @@ export async function saveSnowGlobeConfig(
     return record;
   }
   const ref = doc(db, 'snowGlobeDecorations', participantKey);
-  const snap = await getDoc(ref);
-  if (!snap.exists()) {
-    await setDoc(ref, {
-      eventId,
-      participantKey,
-      decorations: clamped,
-      updatedAt: serverTimestamp(),
-    });
-  } else {
-    await updateDoc(ref, {
-      decorations: clamped,
-      updatedAt: serverTimestamp(),
-    });
-  }
+  await setDoc(ref, {
+    eventId,
+    participantKey,
+    decorations: clamped,
+    updatedAt: serverTimestamp(),
+  }, { merge: true });
   invalidateCacheKey(`workshop:globe:${uidScope()}:${participantKey}`);
   return record;
 }
