@@ -1,3 +1,4 @@
+import {AvatarGraphic} from "../../components/avatars/AvatarGraphic";
 import React, {
   useState,
   useRef,
@@ -71,6 +72,9 @@ interface DetailsScreenProps {
   initialHobbies: string[];
   initialAmazonWishlistUrl?: string;
   saving: boolean;
+  avatarId?: string;
+  avatarEditor?: React.ReactNode;
+  onEditAvatar?: () => void;
   backLabel?: string;
   onBack?: () => void;
   onSubmit: (data: {
@@ -88,6 +92,9 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
   initialHobbies,
   initialAmazonWishlistUrl = "",
   saving,
+  avatarId,
+  avatarEditor,
+  onEditAvatar,
   backLabel = "Back",
   onBack,
   onSubmit,
@@ -142,7 +149,9 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
         scrollBox.scrollTop +
           target.getBoundingClientRect().top -
           scrollBox.getBoundingClientRect().top -
-          (window.matchMedia("(min-width: 640px)").matches ? (headingRef.current?.offsetHeight || 0) : 0) -
+          (window.matchMedia("(min-width: 640px)").matches
+            ? headingRef.current?.offsetHeight || 0
+            : 0) -
           24,
       ),
       behavior,
@@ -230,6 +239,8 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
   // 16px on mobile prevents iOS Safari auto-zoom on focus; 14px on sm+ desktop
   const fieldInputClass = `w-full h-9 min-h-9 sm:h-auto sm:min-h-[46px] rounded-2xl border px-3.5 sm:px-4 py-1 sm:py-2.5 text-sm sm:text-sm focus:outline-none focus:ring-2 transition-colors ${cfg.inputClass}`;
 
+  if (avatarEditor) return <>{avatarEditor}</>;
+
   return (
     <>
       <motion.section
@@ -254,36 +265,54 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
             ref={cardRef}
             className='flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch]'
           >
-          {/* Header scrolls on mobile and stays sticky on larger screens */}
-          <div
-            ref={headingRef}
-            className={`relative sm:sticky sm:top-0 z-20 shrink-0 px-4 sm:px-8 py-3 sm:py-4 text-center space-y-1 border-b border-black/10 ${theme === "chocolate" ? "bg-[#fdf3e3]" : theme === "funny" ? "bg-[#fffaf0]" : "bg-white"}`}
-          >
-            {onBack && (
-              <div className='flex justify-start mb-1 sm:mb-0 sm:absolute sm:left-6 sm:top-1/2 sm:-translate-y-1/2'>
-                <button
-                  type='button'
-                  onClick={() => {
-                    playPopSound();
-                    onBack();
-                  }}
-                  className={`min-h-[36px] px-3 py-1 rounded-full text-xs font-bold inline-flex items-center gap-1 cursor-pointer transition-colors ${cfg.secondaryBtnClass}`}
-                >
-                  <ArrowLeft className='w-3.5 h-3.5' />
-                  {backLabel}
-                </button>
-              </div>
-            )}
-            <h1
-              className={`font-display text-2xl sm:text-4xl font-bold leading-tight ${cfg.cardText}`}
+            {/* Header scrolls on mobile and stays sticky on larger screens */}
+            <div
+              ref={headingRef}
+              className={`relative sm:sticky sm:top-0 z-20 shrink-0 px-4 sm:px-8 py-3 sm:py-4 text-center space-y-1 border-b border-black/10 ${theme === "chocolate" ? "bg-[#fdf3e3]" : theme === "funny" ? "bg-[#fffaf0]" : "bg-white"}`}
             >
-              Your Details
-            </h1>
-            <p className={`text-xs sm:text-sm leading-snug ${cfg.mutedText}`}>
-              Tell Santa where to send the magic &amp; drop up to 5 gift clues
-              ✨
-            </p>
-          </div>
+              {onBack && (
+                <div className='flex justify-start mb-1 sm:mb-0 sm:absolute sm:left-6 sm:top-1/2 sm:-translate-y-1/2'>
+                  <button
+                    type='button'
+                    onClick={() => {
+                      playPopSound();
+                      onBack();
+                    }}
+                    className={`min-h-[36px] px-3 py-1 rounded-full text-xs font-bold inline-flex items-center gap-1 cursor-pointer transition-colors ${cfg.secondaryBtnClass}`}
+                  >
+                    <ArrowLeft className='w-3.5 h-3.5' />
+                    {backLabel}
+                  </button>
+                </div>
+              )}
+              <div className='flex items-center justify-center gap-3 sm:gap-4 sm:px-20'>
+                {avatarId && onEditAvatar && (
+                  <button
+                    type='button'
+                    onClick={onEditAvatar}
+                    disabled={saving}
+                    aria-label='Change your avatar'
+                    className='shrink-0 flex flex-col items-center gap-1 rounded-xl p-1 text-xs font-semibold cursor-pointer focus-visible:outline-2 disabled:opacity-50 disabled:cursor-not-allowed'
+                  >
+                    <AvatarGraphic avatarId={avatarId} size={48} />
+                    <span>Change avatar</span>
+                  </button>
+                )}
+                <div>
+                  <h1
+                    className={`font-display text-2xl sm:text-4xl font-bold leading-tight ${cfg.cardText}`}
+                  >
+                    Your Details
+                  </h1>
+                  <p
+                    className={`text-xs sm:text-sm leading-snug ${cfg.mutedText}`}
+                  >
+                    Tell Santa where to send the magic &amp; drop up to 5 gift
+                    clues ✨
+                  </p>
+                </div>
+              </div>
+            </div>
 
             <ErrorContext.Provider value={fieldErrors}>
               <form
@@ -565,7 +594,8 @@ export const DetailsScreen: React.FC<DetailsScreenProps> = ({
                         Pick 3–5 hobbies
                       </h2>
                       <p className={`text-xs mt-0.5 ${cfg.mutedText}`}>
-                        Choose at least 3 interests; tap chips or add your own (max 5 total)
+                        Choose at least 3 interests; tap chips or add your own
+                        (max 5 total)
                       </p>
                     </div>
                     <span

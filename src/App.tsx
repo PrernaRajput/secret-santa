@@ -307,6 +307,7 @@ export default function App() {
   const [participant, setParticipant] = useState<ParticipantProfile | null>(
     null,
   );
+  const [editingDetailsAvatar, setEditingDetailsAvatar] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
   const [justJoinedCelebration, setJustJoinedCelebration] = useState(false);
   const [goldenWorldActive, setGoldenWorldActive] = useState(false);
@@ -1525,6 +1526,15 @@ export default function App() {
                   <DetailsScreen
                     key='details'
                     theme={theme}
+                    avatarId={selectedAvatarId}
+                    onEditAvatar={() => setEditingDetailsAvatar(true)}
+                    avatarEditor={editingDetailsAvatar ? (
+                      <AvatarScreen theme={theme} selectedAvatarId={selectedAvatarId}
+                        genderFilter={genderFilter} hasGoldenCrown={Boolean(participant?.hasGoldenDetectiveCrown)}
+                        backLabel="Back to details" onBack={() => setEditingDetailsAvatar(false)}
+                        onSelectAvatar={setSelectedAvatarId} onChangeGenderFilter={setGenderFilter}
+                        onSave={handleSaveAvatar} onContinue={() => setEditingDetailsAvatar(false)} />
+                    ) : undefined}
                     initialName={participant?.name || inviteLabel || ""}
                     initialAddress={participant?.address || EMPTY_ADDRESS}
                     initialHobbies={participant?.hobbies || []}
