@@ -223,6 +223,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     event.deliveryTrackingEnabled,
   );
   const [thankYouEnabled, setThankYouEnabled] = useState(event.thankYouEnabled);
+  const [avatarSelectionEnabled, setAvatarSelectionEnabled] = useState(event.avatarSelectionEnabled !== false);
   const [snowGlobeRevealEnabled, setSnowGlobeRevealEnabled] = useState(
     event.snowGlobeRevealEnabled,
   );
@@ -377,6 +378,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   useEffect(() => {
     setMailboxOpenAt(toDatetimeLocalValue(event.mailboxOpenAt));
     setMailboxCloseAt(toDatetimeLocalValue(event.mailboxCloseAt));
+    setAvatarSelectionEnabled(event.avatarSelectionEnabled !== false);
     setEventName(event.name);
     setTimezone(event.timezone || "Asia/Kolkata");
     setRegistrationOpen(event.registrationOpen);
@@ -448,6 +450,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         quizAllowRetake,
         deliveryTrackingEnabled,
         thankYouEnabled,
+        avatarSelectionEnabled,
         snowGlobeRevealEnabled,
         giftPreferencesCutoffAt: new Date(giftPreferencesCutoffAt),
       });
@@ -1542,6 +1545,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         label: "Animated Thank-You Cards",
                         checked: thankYouEnabled,
                         set: setThankYouEnabled,
+                      },
+                      {
+                        label: "Avatar Selection (registration and profile editing)",
+                        checked: avatarSelectionEnabled,
+                        set: setAvatarSelectionEnabled,
                       },
                       {
                         label: "Interactive Magical Snow Globe",

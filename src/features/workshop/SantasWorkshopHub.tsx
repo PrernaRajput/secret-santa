@@ -56,7 +56,7 @@ import {
 import {sha256Hex} from "../../utils/crypto";
 import {
   fetchAdventUnlocks,
-  fetchEventRoster,
+  subscribeToEventRoster,
   fetchGingerbreadDesign,
   fetchRecentWheelSpins,
   fetchServerClockAndElf,
@@ -151,22 +151,6 @@ interface SantasWorkshopHubProps {
   onTriggerGrandReveal?: () => void;
   onOpenGoldenSecretEnvelope?: () => Promise<void> | void;
 }
-
-const DEMO_PREVIEW_ROSTER: PublicRosterEntry[] = [
-  {publicId: "demo-meera", name: "Meera Sharma", avatarId: "holly-princess"},
-  {publicId: "demo-aarav", name: "Aarav Verma", avatarId: "holiday-nerd-boy"},
-  {
-    publicId: "demo-ananya",
-    name: "Ananya Kapoor",
-    avatarId: "earmuffs-bookworm",
-  },
-  {
-    publicId: "demo-kabir",
-    name: "Kabir Malhotra",
-    avatarId: "green-beanie-boy",
-  },
-  {publicId: "demo-riya", name: "Riya Nair", avatarId: "reindeer-hoodie-girl"},
-];
 
 type WorkshopLane = "mission" | "incoming" | "toys";
 
@@ -275,9 +259,8 @@ export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = React.memo(({
         setClock(serverClock);
         setSelfPublicId(pubId);
 
-        const [liveRoster, unlocks, spins, todayElf, cookie] =
+        const [unlocks, spins, todayElf, cookie] =
           await Promise.all([
-            liveMatchedMode ? fetchEventRoster(event.id) : Promise.resolve([]),
             fetchAdventUnlocks(participant.id, isLiveFirestoreEvent),
             fetchRecentWheelSpins(
               participant.id,
@@ -297,7 +280,6 @@ export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = React.memo(({
             ),
           ]);
         if (!active) return;
-        setRoster(liveRoster);
         setAdventUnlocks(unlocks);
         setWheelSpins(spins);
         setElfDiscovery(todayElf);
@@ -341,10 +323,11 @@ export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = React.memo(({
     participant.id,
   ]);
 
-  const effectiveRoster = useMemo(() => {
-    if (liveMatchedMode) return roster;
-    return DEMO_PREVIEW_ROSTER;
-  }, [liveMatchedMode, roster]);
+  useEffect(() => {
+    setRoster([]);
+    if (!isLiveFirestoreEvent) return;
+    return subscribeToEventRoster(event.id, setRoster);
+  }, [event.id, isLiveFirestoreEvent]);
 
   // Aggregate unlocked ornaments from Advent + Wheel + Elf into the Snow Globe
   const unlockedCollectibles = useMemo<CollectibleOrnamentOption[]>(() => {
@@ -733,7 +716,7 @@ export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = React.memo(({
             participant={participant}
             participantKey={participant.id}
             selfPublicId={selfPublicId}
-            roster={effectiveRoster}
+            roster={roster}
             santaReveal={santaIdentityReady ? santaReveal : null}
             serverNow={clock.serverNow}
             liveMode={liveMatchedMode}

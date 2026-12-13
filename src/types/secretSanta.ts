@@ -86,6 +86,7 @@ export interface SecretSantaEvent {
   deliveryTrackingEnabled: boolean;
   allowSharedTrackingLink: boolean;
   thankYouEnabled: boolean;
+  avatarSelectionEnabled?: boolean;
   snowGlobeRevealEnabled: boolean;
   giftPreferencesCutoffAt: Date;
 }

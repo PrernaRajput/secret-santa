@@ -308,6 +308,12 @@ export default function App() {
     null,
   );
   const [editingDetailsAvatar, setEditingDetailsAvatar] = useState(false);
+  useEffect(() => {
+    if (event.avatarSelectionEnabled === false) {
+      setEditingDetailsAvatar(false);
+      if (step === "avatar") setStep("details");
+    }
+  }, [event.avatarSelectionEnabled, step]);
   const [savingProfile, setSavingProfile] = useState(false);
   const [justJoinedCelebration, setJustJoinedCelebration] = useState(false);
   const [goldenWorldActive, setGoldenWorldActive] = useState(false);
@@ -862,6 +868,7 @@ export default function App() {
   }, [step, event.id, participantKey]);
 
   const handleSaveAvatar = async () => {
+    if (event.avatarSelectionEnabled === false) throw new Error("Avatar selection is disabled by the organiser.");
     if (!isAvatarId(selectedAvatarId)) throw new Error("Choose a valid avatar");
     if (participant && participantKey && isLiveFirestoreEvent) {
       await saveParticipantProfile(participantKey, {
@@ -1497,7 +1504,7 @@ export default function App() {
                   <JoinQuestionScreen
                     key='join'
                     theme={theme}
-                    onJoinYes={() => setStep("avatar")}
+                    onJoinYes={() => setStep(event.avatarSelectionEnabled === false ? "details" : "avatar")}
                     onLeave={() => setStep("invitation")}
                   />
                 )}
@@ -1527,8 +1534,8 @@ export default function App() {
                     key='details'
                     theme={theme}
                     avatarId={selectedAvatarId}
-                    onEditAvatar={() => setEditingDetailsAvatar(true)}
-                    avatarEditor={editingDetailsAvatar ? (
+                    onEditAvatar={event.avatarSelectionEnabled === false ? undefined : () => setEditingDetailsAvatar(true)}
+                    avatarEditor={editingDetailsAvatar && event.avatarSelectionEnabled !== false ? (
                       <AvatarScreen theme={theme} selectedAvatarId={selectedAvatarId}
                         genderFilter={genderFilter} hasGoldenCrown={Boolean(participant?.hasGoldenDetectiveCrown)}
                         backLabel="Back to details" onBack={() => setEditingDetailsAvatar(false)}
@@ -1544,7 +1551,7 @@ export default function App() {
                     saving={savingProfile}
                     backLabel={participant?.hasJoined ? "Back" : "Back"}
                     onBack={() =>
-                      setStep(participant?.hasJoined ? "hub" : "avatar")
+                      setStep(participant?.hasJoined ? "hub" : event.avatarSelectionEnabled === false ? "join" : "avatar")
                     }
                     onSubmit={handleSaveDetails}
                   />

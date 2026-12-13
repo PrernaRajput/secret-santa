@@ -92,17 +92,21 @@ export function moderateAnonymousMessage(rawBody: string): {
   return { ok: true, sanitized: text };
 }
 
-export function isMailboxWindowOpen(event: SecretSantaEvent, serverNow: Date): {
+export function isMailboxWindowOpen(event: SecretSantaEvent, serverNow: Date, requireMatching = true): {
   open: boolean;
   reason?: string;
 } {
   if (!event.mailboxEnabled) {
     return { open: false, reason: 'Santa’s Secret Mailbox is turned off by the organizer.' };
   }
-  if (!event.isMatched) {
+  if (requireMatching && !event.isMatched) {
     return { open: false, reason: 'Unlocks once Secret Santa matching is complete!' };
   }
   const t = serverNow.getTime();
+  if (!Number.isFinite(t) || !Number.isFinite(event.mailboxOpenAt.getTime()) ||
+      !Number.isFinite(event.mailboxCloseAt.getTime()) || event.mailboxOpenAt >= event.mailboxCloseAt) {
+    return { open: false, reason: 'The mailbox schedule is invalid. Please contact the organizer.' };
+  }
   if (t < event.mailboxOpenAt.getTime()) {
     return { open: false, reason: 'The Secret Mailbox window has not opened yet.' };
   }

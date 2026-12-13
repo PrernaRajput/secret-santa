@@ -72,9 +72,7 @@ export const AnonymousMailboxView: React.FC<AnonymousMailboxViewProps> = ({
     return () => window.clearInterval(timer);
   }, [serverNow]);
 
-  const windowCheck = liveMode
-    ? isMailboxWindowOpen(event, currentTime)
-    : { open: true };
+  const windowCheck = isMailboxWindowOpen(event, currentTime, liveMode);
 
   useEffect(() => {
     setHasSyncedSnapshot(false);

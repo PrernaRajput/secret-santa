@@ -398,7 +398,7 @@ service cloud.firestore {
           'adventEnabled', 'adventStartAt', 'adventEndAt', 'adventAllowCatchUp',
           'wheelEnabled', 'elfChallengeEnabled', 'quizEnabled', 'quizAllowRetake',
           'deliveryTrackingEnabled', 'allowSharedTrackingLink',
-          'thankYouEnabled', 'snowGlobeRevealEnabled', 'giftPreferencesCutoffAt'
+          'thankYouEnabled', 'snowGlobeRevealEnabled', 'avatarSelectionEnabled', 'giftPreferencesCutoffAt'
         ])
         && isValidNonEmptyString(data.name, 2, 120)
         && isValidNonEmptyString(data.timezone, 2, 64)
@@ -436,6 +436,7 @@ service cloud.firestore {
         && (!('deliveryTrackingEnabled' in data) || data.deliveryTrackingEnabled is bool)
         && (!('allowSharedTrackingLink' in data) || data.allowSharedTrackingLink is bool)
         && (!('thankYouEnabled' in data) || data.thankYouEnabled is bool)
+        && (!('avatarSelectionEnabled' in data) || data.avatarSelectionEnabled is bool)
         && (!('snowGlobeRevealEnabled' in data) || data.snowGlobeRevealEnabled is bool)
         && (!('giftPreferencesCutoffAt' in data) || data.giftPreferencesCutoffAt is timestamp);
     }

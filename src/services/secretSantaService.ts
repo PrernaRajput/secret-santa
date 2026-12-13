@@ -113,6 +113,7 @@ export function buildDefaultEventTemplate(): SecretSantaEvent {
     deliveryTrackingEnabled: true,
     allowSharedTrackingLink: false,
     thankYouEnabled: true,
+    avatarSelectionEnabled: true,
     snowGlobeRevealEnabled: true,
     giftPreferencesCutoffAt: gifteeReveal,
   };
@@ -181,6 +182,7 @@ function mapEventDoc(id: string, data: Record<string, unknown>): SecretSantaEven
       data.deliveryTrackingEnabled === undefined ? true : Boolean(data.deliveryTrackingEnabled),
     allowSharedTrackingLink: Boolean(data.allowSharedTrackingLink),
     thankYouEnabled: data.thankYouEnabled === undefined ? true : Boolean(data.thankYouEnabled),
+    avatarSelectionEnabled: data.avatarSelectionEnabled !== false,
     snowGlobeRevealEnabled:
       data.snowGlobeRevealEnabled === undefined ? true : Boolean(data.snowGlobeRevealEnabled),
     giftPreferencesCutoffAt: toDateSafe(data.giftPreferencesCutoffAt, gifteeRevealAt),
@@ -252,6 +254,7 @@ export interface AdminEventConfigInput {
   deliveryTrackingEnabled?: boolean;
   allowSharedTrackingLink?: boolean;
   thankYouEnabled?: boolean;
+  avatarSelectionEnabled?: boolean;
   snowGlobeRevealEnabled?: boolean;
   giftPreferencesCutoffAt?: Date;
 }
@@ -307,6 +310,7 @@ export async function saveAdminEventConfig(
     deliveryTrackingEnabled: config.deliveryTrackingEnabled ?? true,
     allowSharedTrackingLink: Boolean(config.allowSharedTrackingLink ?? false),
     thankYouEnabled: config.thankYouEnabled ?? true,
+    avatarSelectionEnabled: config.avatarSelectionEnabled ?? true,
     snowGlobeRevealEnabled: config.snowGlobeRevealEnabled ?? true,
     giftPreferencesCutoffAt: Timestamp.fromDate(prefsCutoff),
   };

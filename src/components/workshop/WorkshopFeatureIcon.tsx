@@ -13,6 +13,8 @@ interface WorkshopFeatureIconProps {
  */
 export const WorkshopFeatureIcon: React.FC<WorkshopFeatureIconProps> = React.memo(
   ({ id, emoji, sizeClass = 'w-14 h-14' }) => {
+    const instanceId = React.useId();
+    const svgId = (name: string) => `${instanceId}-${name}`;
     const cls = `${sizeClass} shrink-0 drop-shadow-[0_4px_6px_rgba(45,18,12,0.18)]`;
 
     switch (id) {
@@ -20,11 +22,11 @@ export const WorkshopFeatureIcon: React.FC<WorkshopFeatureIconProps> = React.mem
         return (
           <svg viewBox="0 0 68 68" fill="none" className={cls} aria-hidden="true">
             <defs>
-              <linearGradient id="wfi-gs-hat" x1="14" y1="8" x2="46" y2="28" gradientUnits="userSpaceOnUse">
+              <linearGradient id={svgId("wfi-gs-hat")}  x1="14" y1="8" x2="46" y2="28" gradientUnits="userSpaceOnUse">
                 <stop stopColor="#f43f5e" />
                 <stop offset="1" stopColor="#b91c1c" />
               </linearGradient>
-              <linearGradient id="wfi-gs-beard" x1="30" y1="36" x2="30" y2="62" gradientUnits="userSpaceOnUse">
+              <linearGradient id={svgId("wfi-gs-beard")}  x1="30" y1="36" x2="30" y2="62" gradientUnits="userSpaceOnUse">
                 <stop stopColor="#ffffff" />
                 <stop offset="1" stopColor="#e2e8f0" />
               </linearGradient>
@@ -32,7 +34,7 @@ export const WorkshopFeatureIcon: React.FC<WorkshopFeatureIconProps> = React.mem
             {/* Fluffy beard */}
             <path
               d="M11 39 C11 55, 20 63, 30 63 C40 63, 49 55, 49 39 C43 44, 37 47, 30 47 C23 47, 17 44, 11 39 Z"
-              fill="url(#wfi-gs-beard)"
+              fill={`url(#${svgId("wfi-gs-beard")})`}
               stroke="#cbd5e1"
               strokeWidth="1.2"
             />
@@ -50,7 +52,7 @@ export const WorkshopFeatureIcon: React.FC<WorkshopFeatureIconProps> = React.mem
             <path d="M18 32.5 L21.5 36.5" stroke="#ffffff" strokeOpacity="0.45" strokeWidth="1.6" strokeLinecap="round" />
             <path d="M34 32.5 L37.5 36.5" stroke="#ffffff" strokeOpacity="0.45" strokeWidth="1.6" strokeLinecap="round" />
             {/* Santa hat & pom-pom */}
-            <path d="M12 27 C17 10, 42 10, 48 26 Z" fill="url(#wfi-gs-hat)" />
+            <path d="M12 27 C17 10, 42 10, 48 26 Z" fill={`url(#${svgId("wfi-gs-hat")})`} />
             <path d="M11 26 C8 30, 8 36, 11 38" stroke="#dc2626" strokeWidth="4.5" strokeLinecap="round" />
             <circle cx="10" cy="39" r="4.2" fill="#ffffff" stroke="#e2e8f0" strokeWidth="1" />
             <rect x="11" y="22.5" width="38" height="7.5" rx="3.8" fill="#ffffff" stroke="#e2e8f0" strokeWidth="1" />
@@ -69,11 +71,11 @@ export const WorkshopFeatureIcon: React.FC<WorkshopFeatureIconProps> = React.mem
         return (
           <svg viewBox="0 0 68 68" fill="none" className={cls} aria-hidden="true">
             <defs>
-              <linearGradient id="wfi-mo-box" x1="12" y1="20" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+              <linearGradient id={svgId("wfi-mo-box")}  x1="12" y1="20" x2="48" y2="48" gradientUnits="userSpaceOnUse">
                 <stop stopColor="#ef4444" />
                 <stop offset="1" stopColor="#991b1b" />
               </linearGradient>
-              <linearGradient id="wfi-mo-env" x1="34" y1="27" x2="56" y2="44" gradientUnits="userSpaceOnUse">
+              <linearGradient id={svgId("wfi-mo-env")}  x1="34" y1="27" x2="56" y2="44" gradientUnits="userSpaceOnUse">
                 <stop stopColor="#fef08a" />
                 <stop offset="1" stopColor="#f59e0b" />
               </linearGradient>
@@ -83,14 +85,14 @@ export const WorkshopFeatureIcon: React.FC<WorkshopFeatureIconProps> = React.mem
             <ellipse cx="32" cy="58" rx="14" ry="3.5" fill="#ffffff" />
             <rect x="28" y="45" width="8" height="14" rx="2" fill="#92400e" stroke="#78350f" strokeWidth="1.4" />
             {/* Red mailbox body */}
-            <path d="M12 31 C12 20, 21 16, 33 16 L43 16 C49 16, 52 21, 52 28 L52 46 L12 46 Z" fill="url(#wfi-mo-box)" stroke="#7f1d1d" strokeWidth="1.6" />
+            <path d="M12 31 C12 20, 21 16, 33 16 L43 16 C49 16, 52 21, 52 28 L52 46 L12 46 Z" fill={`url(#${svgId("wfi-mo-box")})`} stroke="#7f1d1d" strokeWidth="1.6" />
             {/* Open front slot */}
             <path d="M35 24 C35 20, 48 20, 48 25 L48 45 L35 45 Z" fill="#450a0a" />
             {/* Snow cap on roof */}
             <path d="M10 26 C12 16, 23 13, 35 14 C44 14, 51 17, 53 23 C48 24, 43 21, 36 23 C28 25, 22 21, 16 25 C13 27, 10 27, 10 26 Z" fill="#ffffff" stroke="#dbeafe" strokeWidth="1.2" />
             {/* Glowing golden envelope popping out */}
             <g transform="rotate(-7 46 35)">
-              <rect x="34" y="28" width="23" height="15.5" rx="2.5" fill="url(#wfi-mo-env)" stroke="#b45309" strokeWidth="1.5" />
+              <rect x="34" y="28" width="23" height="15.5" rx="2.5" fill={`url(#${svgId("wfi-mo-env")})`} stroke="#b45309" strokeWidth="1.5" />
               <path d="M35 29.5 L45.5 37.5 L56 29.5" stroke="#b45309" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
             </g>
             {/* 3 golden outgoing sparkle rays */}
@@ -104,7 +106,7 @@ export const WorkshopFeatureIcon: React.FC<WorkshopFeatureIconProps> = React.mem
         return (
           <svg viewBox="0 0 68 68" fill="none" className={cls} aria-hidden="true">
             <defs>
-              <linearGradient id="wfi-mi-box" x1="14" y1="18" x2="50" y2="47" gradientUnits="userSpaceOnUse">
+              <linearGradient id={svgId("wfi-mi-box")}  x1="14" y1="18" x2="50" y2="47" gradientUnits="userSpaceOnUse">
                 <stop stopColor="#ef4444" />
                 <stop offset="1" stopColor="#991b1b" />
               </linearGradient>
@@ -114,7 +116,7 @@ export const WorkshopFeatureIcon: React.FC<WorkshopFeatureIconProps> = React.mem
             <ellipse cx="33" cy="58" rx="16" ry="3.8" fill="#ffffff" />
             <rect x="29" y="45" width="8" height="14" rx="2" fill="#92400e" stroke="#78350f" strokeWidth="1.4" />
             {/* Mailbox body */}
-            <path d="M14 30 C14 19, 23 16, 35 16 L44 16 C50 16, 53 21, 53 28 L53 46 L14 46 Z" fill="url(#wfi-mi-box)" stroke="#7f1d1d" strokeWidth="1.6" />
+            <path d="M14 30 C14 19, 23 16, 35 16 L44 16 C50 16, 53 21, 53 28 L53 46 L14 46 Z" fill={`url(#${svgId("wfi-mi-box")})`} stroke="#7f1d1d" strokeWidth="1.6" />
             {/* Front panel with white letter slot */}
             <rect x="24" y="29" width="18" height="12" rx="2" fill="#ffffff" stroke="#cbd5e1" strokeWidth="1.3" />
             <path d="M25 30 L33 36.5 L41 30" stroke="#94a3b8" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
@@ -135,11 +137,11 @@ export const WorkshopFeatureIcon: React.FC<WorkshopFeatureIconProps> = React.mem
         return (
           <svg viewBox="0 0 68 68" fill="none" className={cls} aria-hidden="true">
             <defs>
-              <linearGradient id="wfi-sl-body" x1="12" y1="36" x2="52" y2="54" gradientUnits="userSpaceOnUse">
+              <linearGradient id={svgId("wfi-sl-body")}  x1="12" y1="36" x2="52" y2="54" gradientUnits="userSpaceOnUse">
                 <stop stopColor="#ef4444" />
                 <stop offset="1" stopColor="#991b1b" />
               </linearGradient>
-              <linearGradient id="wfi-sl-gift" x1="18" y1="22" x2="36" y2="40" gradientUnits="userSpaceOnUse">
+              <linearGradient id={svgId("wfi-sl-gift")}  x1="18" y1="22" x2="36" y2="40" gradientUnits="userSpaceOnUse">
                 <stop stopColor="#a855f7" />
                 <stop offset="1" stopColor="#6b21a8" />
               </linearGradient>
@@ -152,14 +154,14 @@ export const WorkshopFeatureIcon: React.FC<WorkshopFeatureIconProps> = React.mem
             <path d="M51 9 C46.5 9, 43 12.5, 43 17 C43 22.2, 51 28, 51 28 C51 28, 59 22.2, 59 17 C59 12.5, 55.5 9, 51 9 Z" fill="#ef4444" stroke="#991b1b" strokeWidth="1.5" />
             <circle cx="51" cy="16.5" r="3" fill="#ffffff" />
             {/* Purple gift & small red gift inside sleigh */}
-            <rect x="17" y="24" width="20" height="17" rx="3" fill="url(#wfi-sl-gift)" stroke="#581c87" strokeWidth="1.4" />
+            <rect x="17" y="24" width="20" height="17" rx="3" fill={`url(#${svgId("wfi-sl-gift")})`} stroke="#581c87" strokeWidth="1.4" />
             <rect x="25" y="24" width="4" height="17" fill="#facc15" />
             <rect x="17" y="30.5" width="20" height="3.5" fill="#facc15" />
             <path d="M27 24 C23 19, 19 20, 21 23 C22 24.5, 24.5 24.5, 27 24 Z" fill="#fde047" stroke="#ca8a04" strokeWidth="1.1" />
             <path d="M27 24 C31 19, 35 20, 33 23 C32 24.5, 29.5 24.5, 27 24 Z" fill="#fde047" stroke="#ca8a04" strokeWidth="1.1" />
             <rect x="35" y="31" width="11" height="10" rx="2" fill="#f97316" stroke="#9a3412" strokeWidth="1.2" />
             {/* Curved Santa sleigh body */}
-            <path d="M10 34 C12 45, 20 50, 34 50 L49 50 C54 50, 56 44, 53 40 C50 38, 46 41, 41 41 L23 41 C18 41, 15 35, 10 34 Z" fill="url(#wfi-sl-body)" stroke="#7f1d1d" strokeWidth="1.6" />
+            <path d="M10 34 C12 45, 20 50, 34 50 L49 50 C54 50, 56 44, 53 40 C50 38, 46 41, 41 41 L23 41 C18 41, 15 35, 10 34 Z" fill={`url(#${svgId("wfi-sl-body")})`} stroke="#7f1d1d" strokeWidth="1.6" />
             {/* Gold runners */}
             <path d="M13 55 L52 55 C57 55, 59 51, 56 48" stroke="#f59e0b" strokeWidth="3.2" strokeLinecap="round" />
             <line x1="21" y1="50" x2="21" y2="55" stroke="#d97706" strokeWidth="2.4" />
@@ -171,11 +173,11 @@ export const WorkshopFeatureIcon: React.FC<WorkshopFeatureIconProps> = React.mem
         return (
           <svg viewBox="0 0 68 68" fill="none" className={cls} aria-hidden="true">
             <defs>
-              <linearGradient id="wfi-dt-gift" x1="22" y1="12" x2="46" y2="32" gradientUnits="userSpaceOnUse">
+              <linearGradient id={svgId("wfi-dt-gift")}  x1="22" y1="12" x2="46" y2="32" gradientUnits="userSpaceOnUse">
                 <stop stopColor="#fde047" />
                 <stop offset="1" stopColor="#f59e0b" />
               </linearGradient>
-              <linearGradient id="wfi-dt-truck" x1="16" y1="30" x2="58" y2="52" gradientUnits="userSpaceOnUse">
+              <linearGradient id={svgId("wfi-dt-truck")}  x1="16" y1="30" x2="58" y2="52" gradientUnits="userSpaceOnUse">
                 <stop stopColor="#ef4444" />
                 <stop offset="1" stopColor="#b91c1c" />
               </linearGradient>
@@ -188,14 +190,14 @@ export const WorkshopFeatureIcon: React.FC<WorkshopFeatureIconProps> = React.mem
             <line x1="4" y1="42" x2="12" y2="42" stroke="#facc15" strokeWidth="2.6" strokeLinecap="round" />
             <line x1="8" y1="48" x2="14" y2="48" stroke="#f59e0b" strokeWidth="2.2" strokeLinecap="round" />
             {/* Big golden gift box on roof */}
-            <rect x="21" y="16" width="24" height="17" rx="3" fill="url(#wfi-dt-gift)" stroke="#b45309" strokeWidth="1.5" />
+            <rect x="21" y="16" width="24" height="17" rx="3" fill={`url(#${svgId("wfi-dt-gift")})`} stroke="#b45309" strokeWidth="1.5" />
             <rect x="30.5" y="16" width="5" height="17" fill="#dc2626" />
             <rect x="21" y="22.5" width="24" height="4" fill="#dc2626" />
             <path d="M33 16 C28 10, 22 11, 24 15 C25.5 16.8, 29 16.8, 33 16 Z" fill="#ef4444" stroke="#991b1b" strokeWidth="1.2" />
             <path d="M33 16 C38 10, 44 11, 42 15 C40.5 16.8, 37 16.8, 33 16 Z" fill="#ef4444" stroke="#991b1b" strokeWidth="1.2" />
             {/* Red delivery van body + cab */}
-            <rect x="17" y="32" width="29" height="20" rx="4" fill="url(#wfi-dt-truck)" stroke="#7f1d1d" strokeWidth="1.6" />
-            <path d="M45 36 L55 36 C58 36, 60 39, 60 43 L60 52 L45 52 Z" fill="url(#wfi-dt-truck)" stroke="#7f1d1d" strokeWidth="1.6" />
+            <rect x="17" y="32" width="29" height="20" rx="4" fill={`url(#${svgId("wfi-dt-truck")})`} stroke="#7f1d1d" strokeWidth="1.6" />
+            <path d="M45 36 L55 36 C58 36, 60 39, 60 43 L60 52 L45 52 Z" fill={`url(#${svgId("wfi-dt-truck")})`} stroke="#7f1d1d" strokeWidth="1.6" />
             {/* Cab windshield */}
             <path d="M47 38.5 L54 38.5 C56 38.5, 57.5 40.5, 57.5 43 L47 43 Z" fill="#bae6fd" stroke="#7f1d1d" strokeWidth="1.2" />
             {/* Mini Santa face decal on side door */}
@@ -216,14 +218,14 @@ export const WorkshopFeatureIcon: React.FC<WorkshopFeatureIconProps> = React.mem
         return (
           <svg viewBox="0 0 68 68" fill="none" className={cls} aria-hidden="true">
             <defs>
-              <linearGradient id="wfi-tyr-env" x1="12" y1="18" x2="58" y2="50" gradientUnits="userSpaceOnUse">
+              <linearGradient id={svgId("wfi-tyr-env")}  x1="12" y1="18" x2="58" y2="50" gradientUnits="userSpaceOnUse">
                 <stop stopColor="#fffbeb" />
                 <stop offset="1" stopColor="#fde68a" />
               </linearGradient>
             </defs>
             {/* Tilted warm cream envelope */}
             <g transform="rotate(-7 34 34)">
-              <rect x="10" y="19" width="48" height="32" rx="5" fill="url(#wfi-tyr-env)" stroke="#d97706" strokeWidth="1.8" />
+              <rect x="10" y="19" width="48" height="32" rx="5" fill={`url(#${svgId("wfi-tyr-env")})`} stroke="#d97706" strokeWidth="1.8" />
               <path d="M11 21 L34 38 L57 21" stroke="#d97706" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
               <path d="M12 49 L27 36 M56 49 L41 36" stroke="#f59e0b" strokeOpacity="0.45" strokeWidth="1.4" strokeLinecap="round" />
               {/* Glossy Red Heart Seal */}
@@ -248,7 +250,7 @@ export const WorkshopFeatureIcon: React.FC<WorkshopFeatureIconProps> = React.mem
         return (
           <svg viewBox="0 0 68 68" fill="none" className={cls} aria-hidden="true">
             <defs>
-              <linearGradient id="wfi-ty-card" x1="18" y1="12" x2="54" y2="54" gradientUnits="userSpaceOnUse">
+              <linearGradient id={svgId("wfi-ty-card")}  x1="18" y1="12" x2="54" y2="54" gradientUnits="userSpaceOnUse">
                 <stop stopColor="#fffbeb" />
                 <stop offset="1" stopColor="#fde68a" />
               </linearGradient>
@@ -259,7 +261,7 @@ export const WorkshopFeatureIcon: React.FC<WorkshopFeatureIconProps> = React.mem
             {/* Back fold of standing card */}
             <path d="M17 15 L10 53 L23 53 L24 16 Z" fill="#d97706" stroke="#92400e" strokeWidth="1.4" strokeLinejoin="round" />
             {/* Front standing greeting card */}
-            <path d="M17 14 L50 11 L57 52 L22 55 Z" fill="url(#wfi-ty-card)" stroke="#d97706" strokeWidth="1.8" strokeLinejoin="round" />
+            <path d="M17 14 L50 11 L57 52 L22 55 Z" fill={`url(#${svgId("wfi-ty-card")})`} stroke="#d97706" strokeWidth="1.8" strokeLinejoin="round" />
             <text x="36" y="27" textAnchor="middle" fill="#78350f" fontSize="9.5" fontWeight="800" fontFamily="serif" fontStyle="italic">
               Thank
             </text>
@@ -284,25 +286,25 @@ export const WorkshopFeatureIcon: React.FC<WorkshopFeatureIconProps> = React.mem
         return (
           <svg viewBox="0 0 68 68" fill="none" className={cls} aria-hidden="true">
             <defs>
-              <linearGradient id="wfi-dl-gift" x1="20" y1="22" x2="48" y2="50" gradientUnits="userSpaceOnUse">
+              <linearGradient id={svgId("wfi-dl-gift")}  x1="20" y1="22" x2="48" y2="50" gradientUnits="userSpaceOnUse">
                 <stop stopColor="#fde047" />
                 <stop offset="1" stopColor="#f59e0b" />
               </linearGradient>
-              <linearGradient id="wfi-dl-ring" x1="12" y1="12" x2="56" y2="56" gradientUnits="userSpaceOnUse">
+              <linearGradient id={svgId("wfi-dl-ring")}  x1="12" y1="12" x2="56" y2="56" gradientUnits="userSpaceOnUse">
                 <stop stopColor="#f43f5e" />
                 <stop offset="1" stopColor="#b91c1c" />
               </linearGradient>
             </defs>
             {/* Golden gift box inside */}
-            <rect x="20" y="29" width="28" height="22" rx="3.5" fill="url(#wfi-dl-gift)" stroke="#b45309" strokeWidth="1.5" />
+            <rect x="20" y="29" width="28" height="22" rx="3.5" fill={`url(#${svgId("wfi-dl-gift")})`} stroke="#b45309" strokeWidth="1.5" />
             <rect x="18" y="23" width="32" height="7" rx="2.5" fill="#facc15" stroke="#b45309" strokeWidth="1.5" />
             <rect x="31" y="23" width="6" height="28" fill="#dc2626" />
             <rect x="20" y="38" width="28" height="4.5" fill="#dc2626" />
             <path d="M34 23 C29 17, 23 18, 25 22 C26.5 23.5, 30 23.5, 34 23 Z" fill="#ef4444" stroke="#991b1b" strokeWidth="1.2" />
             <path d="M34 23 C39 17, 45 18, 43 22 C41.5 23.5, 38 23.5, 34 23 Z" fill="#ef4444" stroke="#991b1b" strokeWidth="1.2" />
             {/* Glossy red prohibition circle & diagonal slash */}
-            <circle cx="34" cy="35" r="24" stroke="url(#wfi-dl-ring)" strokeWidth="6" />
-            <line x1="18" y1="51" x2="50" y2="19" stroke="url(#wfi-dl-ring)" strokeWidth="6" strokeLinecap="round" />
+            <circle cx="34" cy="35" r="24" stroke={`url(#${svgId("wfi-dl-ring")})`} strokeWidth="6" />
+            <line x1="18" y1="51" x2="50" y2="19" stroke={`url(#${svgId("wfi-dl-ring")})`} strokeWidth="6" strokeLinecap="round" />
             <circle cx="34" cy="35" r="24" stroke="#fecdd3" strokeOpacity="0.45" strokeWidth="1.2" />
           </svg>
         );
@@ -311,14 +313,14 @@ export const WorkshopFeatureIcon: React.FC<WorkshopFeatureIconProps> = React.mem
         return (
           <svg viewBox="0 0 68 68" fill="none" className={cls} aria-hidden="true">
             <defs>
-              <linearGradient id="wfi-nn-board" x1="16" y1="14" x2="54" y2="60" gradientUnits="userSpaceOnUse">
+              <linearGradient id={svgId("wfi-nn-board")}  x1="16" y1="14" x2="54" y2="60" gradientUnits="userSpaceOnUse">
                 <stop stopColor="#c26a27" />
                 <stop offset="1" stopColor="#78350f" />
               </linearGradient>
             </defs>
             {/* Wooden clipboard tilted slightly */}
             <g transform="rotate(6 36 38)">
-              <rect x="17" y="15" width="38" height="46" rx="6" fill="url(#wfi-nn-board)" stroke="#451a03" strokeWidth="1.8" />
+              <rect x="17" y="15" width="38" height="46" rx="6" fill={`url(#${svgId("wfi-nn-board")})`} stroke="#451a03" strokeWidth="1.8" />
               <rect x="22" y="21" width="28" height="35" rx="3" fill="#fffbeb" stroke="#e2e8f0" strokeWidth="1.2" />
               {/* Gold clip */}
               <rect x="29" y="12" width="14" height="7" rx="3" fill="#facc15" stroke="#b45309" strokeWidth="1.5" />
@@ -358,12 +360,12 @@ export const WorkshopFeatureIcon: React.FC<WorkshopFeatureIconProps> = React.mem
         return (
           <svg viewBox="0 0 68 68" fill="none" className={cls} aria-hidden="true">
             <defs>
-              <linearGradient id="wfi-sg-sky" x1="34" y1="6" x2="34" y2="52" gradientUnits="userSpaceOnUse">
+              <linearGradient id={svgId("wfi-sg-sky")}  x1="34" y1="6" x2="34" y2="52" gradientUnits="userSpaceOnUse">
                 <stop stopColor="#6366f1" />
                 <stop offset="1" stopColor="#c084fc" />
               </linearGradient>
             </defs>
-            <circle cx="34" cy="30" r="23" fill="url(#wfi-sg-sky)" stroke="#e0f2fe" strokeWidth="2.5" />
+            <circle cx="34" cy="30" r="23" fill={`url(#${svgId("wfi-sg-sky")})`} stroke="#e0f2fe" strokeWidth="2.5" />
             <path d="M15 42 Q34 36 53 42 C49 49, 19 49, 15 42 Z" fill="#ffffff" />
             <rect x="26" y="29" width="16" height="12" rx="2" fill="#92400e" />
             <path d="M23 31 L34 20 L45 31 Z" fill="#dc2626" stroke="#ffffff" strokeWidth="2" />
