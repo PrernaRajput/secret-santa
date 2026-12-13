@@ -63,8 +63,17 @@ export const AnonymousMailboxView: React.FC<AnonymousMailboxViewProps> = ({
   const threadRef = useRef<HTMLDivElement | null>(null);
   const seedingRef = useRef(false);
 
+  const [currentTime, setCurrentTime] = useState(serverNow);
+  useEffect(() => {
+    const started = performance.now();
+    const tick = () => setCurrentTime(new Date(serverNow.getTime() + performance.now() - started));
+    tick();
+    const timer = window.setInterval(tick, 1000);
+    return () => window.clearInterval(timer);
+  }, [serverNow]);
+
   const windowCheck = liveMode
-    ? isMailboxWindowOpen(event, serverNow)
+    ? isMailboxWindowOpen(event, currentTime)
     : { open: true };
 
   useEffect(() => {
@@ -105,7 +114,7 @@ export const AnonymousMailboxView: React.FC<AnonymousMailboxViewProps> = ({
       assignmentId,
       senderRole: 'santa',
       rawBody: DUMMY_SECRET_SANTA_GREETING,
-      serverNow,
+      serverNow: currentTime,
       liveMode,
     })
       .catch(() => {
@@ -140,7 +149,7 @@ export const AnonymousMailboxView: React.FC<AnonymousMailboxViewProps> = ({
         assignmentId,
         senderRole: role,
         rawBody: draft,
-        serverNow,
+        serverNow: currentTime,
         liveMode,
       });
       if (!res.ok) {

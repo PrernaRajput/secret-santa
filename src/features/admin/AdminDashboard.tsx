@@ -375,6 +375,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   // Keep event form synced when switching active groups
   useEffect(() => {
+    setMailboxOpenAt(toDatetimeLocalValue(event.mailboxOpenAt));
+    setMailboxCloseAt(toDatetimeLocalValue(event.mailboxCloseAt));
     setEventName(event.name);
     setTimezone(event.timezone || "Asia/Kolkata");
     setRegistrationOpen(event.registrationOpen);

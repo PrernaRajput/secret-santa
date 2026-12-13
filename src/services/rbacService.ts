@@ -361,6 +361,10 @@ function buildSyncedEventPayload(params: {
   if (params.isCreate) {
     base.createdBy = params.createdBy;
     base.createdAt = serverTimestamp();
+  } else {
+    // Group settings edits must preserve the admin-configured mailbox window.
+    delete base.mailboxOpenAt;
+    delete base.mailboxCloseAt;
   }
   return base;
 }

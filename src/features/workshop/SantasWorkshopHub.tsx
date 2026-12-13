@@ -211,6 +211,7 @@ export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = React.memo(({
   const [activeLane, setActiveLane] = useState<WorkshopLane>("incoming");
 
   // Authoritative server clock & daily elf challenge
+  const clockReceivedAt = useRef(performance.now());
   const [clock, setClock] = useState<ServerWorkshopClock>(() => {
     const now = new Date();
     const dateKey = getEventLocalDateKey(now, event.timezone || "Asia/Kolkata");
@@ -270,6 +271,7 @@ export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = React.memo(({
           sha256Hex(`pub:${participant.id}`),
         ]);
         if (!active) return;
+        clockReceivedAt.current = performance.now();
         setClock(serverClock);
         setSelfPublicId(pubId);
 
@@ -340,7 +342,7 @@ export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = React.memo(({
   ]);
 
   const effectiveRoster = useMemo(() => {
-    if (liveMatchedMode && roster.length > 0) return roster;
+    if (liveMatchedMode) return roster;
     return DEMO_PREVIEW_ROSTER;
   }, [liveMatchedMode, roster]);
 
@@ -645,6 +647,10 @@ export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = React.memo(({
     setActiveFeature(tile.id);
   };
 
+  const mailboxTime = useMemo(() => new Date(
+    clock.serverNow.getTime() + performance.now() - clockReceivedAt.current
+  ), [clock, activeFeature]);
+
   const renderActiveFeature = () => {
     switch (activeFeature) {
       case "mailbox-outgoing":
@@ -657,7 +663,7 @@ export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = React.memo(({
             recipientDisplayName={
               gifteeMatch?.recipientName || "Meera (Preview Giftee)"
             }
-            serverNow={clock.serverNow}
+            serverNow={mailboxTime}
             liveMode={liveMatchedMode}
           />
         );
@@ -668,7 +674,7 @@ export const SantasWorkshopHub: React.FC<SantasWorkshopHubProps> = React.memo(({
             event={event}
             role='recipient'
             assignmentId={incomingAssignmentId}
-            serverNow={clock.serverNow}
+            serverNow={mailboxTime}
             liveMode={liveMatchedMode}
           />
         );
