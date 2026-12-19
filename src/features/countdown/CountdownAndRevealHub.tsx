@@ -13,7 +13,6 @@ import {
   Gift,
   Eye,
   Megaphone,
-  Truck,
   Wallet,
 } from "lucide-react";
 import {
@@ -47,6 +46,7 @@ import {
   subscribeToMailboxMeta,
 } from "../../services/workshopService";
 import {FloatingMailboxWidgets} from "../../components/workshop/FloatingMailboxWidgets";
+import {FloatingOutgoingMissionWidget} from "../../components/workshop/FloatingOutgoingMissionWidget";
 import {WORKSHOP_DATA_RESET_EVENT} from "../../services/adminTestingResetService";
 import {SantaDeliveryNote} from "../../components/themes/SantaDeliveryNote";
 import {MatchingWaitingView} from "../../components/themes/MatchingWaitingView";
@@ -787,8 +787,57 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> =
             )
           : null;
 
+      const senderReadyForMission =
+        !liveMatchedMode || (gifteeTimer.expired && Boolean(gifteeMatch));
+      const waitingOutgoingMission =
+        !outgoingDelivery ||
+        outgoingDelivery.assignmentId !== outgoingAssignmentId ||
+        outgoingDelivery.eventId !== event.id;
+      const outgoingStageInfo = getDeliveryStageInfo(
+        outgoingDelivery?.stage || "preparing",
+      );
+      const outgoingStageIdx = Math.max(
+        0,
+        DELIVERY_STAGES.findIndex((s) => s.id === outgoingStageInfo.id),
+      );
+      const outgoingProgressPct =
+        DELIVERY_STAGES.length > 1
+          ? ((outgoingStageIdx + 1) / DELIVERY_STAGES.length) * 100
+          : 100;
+      const outgoingStepText = senderReadyForMission
+        ? waitingOutgoingMission
+          ? "..."
+          : `${outgoingStageIdx + 1}/${DELIVERY_STAGES.length}`
+        : "Locked";
+
+      const floatingOutgoingMissionWidget =
+        event.deliveryTrackingEnabled && typeof document !== "undefined"
+          ? createPortal(
+              <div className='hidden xl:flex fixed left-3 2xl:left-8 top-1/2 -translate-y-1/2 z-20 pointer-events-auto'>
+                <FloatingOutgoingMissionWidget
+                  theme={theme}
+                  senderReady={senderReadyForMission}
+                  waitingOutgoing={waitingOutgoingMission}
+                  hasSyncError={Boolean(outgoingSyncError)}
+                  stageLabel={outgoingStageInfo.label}
+                  stageEmoji={outgoingStageInfo.emoji}
+                  stepText={outgoingStepText}
+                  progressPct={outgoingProgressPct}
+                  recipientLabel={activeGiftee?.recipientName || "Your Giftee"}
+                  onUpdateStatus={() =>
+                    jumpToWorkshopFeature("delivery-outgoing")
+                  }
+                  variant='floating'
+                  reducedMotion={reducedMotion}
+                />
+              </div>,
+              document.body,
+            )
+          : null;
+
       return (
         <>
+          {floatingOutgoingMissionWidget}
           {floatingBackdropWidgets}
           {showJoinConfetti && (
             <Suspense fallback={null}>
@@ -1399,7 +1448,7 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> =
                       />
                     )}
 
-                    {/* Live Gift Tracking Status Panel inside the Hub */}
+                    {/* Live Incoming Gift Tracking Card inside the main Hub view */}
                     {event.deliveryTrackingEnabled &&
                       (() => {
                         const trackerTheme =
@@ -1407,9 +1456,6 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> =
                             ? {
                                 panel:
                                   "bg-[#f7e7ce]/85 text-[#3d1c06] border-[#cfa375]",
-                                iconBox:
-                                  "bg-[#5c2d0c] border-[#3d1c06] text-[#fef3c7]",
-                                subtitle: "text-[#6b3a19]",
                                 retryBtn:
                                   "bg-[#fffaf2] hover:bg-[#f5e3c6] border border-[#c69563] text-[#3d1c06]",
                                 errorBox:
@@ -1417,16 +1463,13 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> =
                                 errorIcon: "text-rose-600",
                                 innerCard: "bg-[#fffaf2] border-[#d8b48a]",
                                 incomingLabel: "text-[#9a3412]",
-                                outgoingLabel: "text-[#6b3410]",
                                 stepCount: "text-[#7c4a24]",
                                 title: "text-[#3d1c06]",
                                 trackBg: "bg-[#ecd3ad]",
                                 incomingBar: "from-[#b45309] to-[#f59e0b]",
-                                outgoingBar: "from-[#6b3410] to-[#d97706]",
                                 noteText: "text-[#6b3a19]",
                                 primaryCta:
                                   "bg-[#5c2d0c] hover:bg-[#4a2311] text-[#fef3c7] shadow-sm",
-                                secondaryCta: cfg.secondaryBtnClass,
                                 receivedBadge: "text-emerald-800",
                                 problemBadge: "text-rose-700",
                               }
@@ -1434,9 +1477,6 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> =
                               ? {
                                   panel:
                                     "bg-amber-50/90 text-[#431407] border-amber-400",
-                                  iconBox:
-                                    "bg-pink-600 border-pink-700 text-white",
-                                  subtitle: "text-[#7c2d12]",
                                   retryBtn:
                                     "bg-white hover:bg-amber-100 border border-amber-400 text-[#431407]",
                                   errorBox:
@@ -1444,25 +1484,19 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> =
                                   errorIcon: "text-rose-600",
                                   innerCard: "bg-[#fffdf7] border-amber-300",
                                   incomingLabel: "text-pink-700",
-                                  outgoingLabel: "text-amber-800",
                                   stepCount: "text-[#7c2d12]/80",
                                   title: "text-[#431407]",
                                   trackBg: "bg-amber-200/75",
                                   incomingBar: "from-pink-500 to-amber-500",
-                                  outgoingBar: "from-amber-500 to-teal-500",
                                   noteText: "text-[#7c2d12]",
                                   primaryCta:
                                     "bg-pink-600 hover:bg-pink-700 text-white shadow-sm",
-                                  secondaryCta: cfg.secondaryBtnClass,
                                   receivedBadge: "text-emerald-800",
                                   problemBadge: "text-rose-700",
                                 }
                               : {
                                   panel:
                                     "bg-indigo-50/75 text-indigo-950 border-indigo-200/90",
-                                  iconBox:
-                                    "bg-rose-100 border-rose-200 text-rose-700",
-                                  subtitle: "text-indigo-900/70",
                                   retryBtn:
                                     "bg-white hover:bg-indigo-50 border border-indigo-200 text-indigo-900",
                                   errorBox:
@@ -1470,282 +1504,166 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> =
                                   errorIcon: "text-rose-600",
                                   innerCard: "bg-white/95 border-indigo-200/80",
                                   incomingLabel: "text-rose-700",
-                                  outgoingLabel: "text-indigo-700",
                                   stepCount: "text-indigo-900/65",
                                   title: "text-indigo-950",
                                   trackBg: "bg-indigo-100",
                                   incomingBar: "from-rose-500 to-amber-500",
-                                  outgoingBar: "from-indigo-500 to-emerald-500",
                                   noteText: "text-indigo-900/75",
                                   primaryCta:
                                     "bg-rose-600 hover:bg-rose-700 text-white shadow-sm",
-                                  secondaryCta: cfg.secondaryBtnClass,
                                   receivedBadge: "text-emerald-700",
                                   problemBadge: "text-rose-700",
                                 };
 
+                        const waitingIncoming =
+                          !incomingDelivery ||
+                          incomingDelivery.assignmentId !==
+                            incomingAssignmentId ||
+                          incomingDelivery.eventId !== event.id;
+                        const stageInfo = getDeliveryStageInfo(
+                          incomingAck?.status === "received"
+                            ? "delivered"
+                            : incomingDelivery?.stage || "preparing",
+                        );
+                        const stageIdx = Math.max(
+                          0,
+                          DELIVERY_STAGES.findIndex(
+                            (s) => s.id === stageInfo.id,
+                          ),
+                        );
+                        const pct =
+                          DELIVERY_STAGES.length > 1
+                            ? ((stageIdx + 1) / DELIVERY_STAGES.length) * 100
+                            : 100;
+
                         return (
-                          <div
-                            className={`rounded-2xl border p-4 sm:p-5 space-y-3.5 shadow-sm transition-colors ${trackerTheme.panel}`}
-                          >
-                            <div className='flex flex-wrap items-center justify-between gap-2'>
-                              <div className='flex items-center gap-2.5'>
-                                <div
-                                  className={`w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 ${trackerTheme.iconBox}`}
-                                >
-                                  <Truck className='w-4 h-4' />
-                                </div>
-                                <div>
-                                  <h2 className='font-display text-base sm:text-lg font-bold leading-tight'>
-                                    🎅 Psst... Santa needs a status update! 🛷
-                                  </h2>
-                                  <p
-                                    className={`text-[11px] font-medium ${trackerTheme.subtitle}`}
-                                  >
-                                    Your recipient is eagerly waiting for some
-                                    Christmas magic! 🎁 Keep your gift's
-                                    delivery status updated so they can follow
-                                    its journey without discovering who's behind
-                                    the surprise. 👀✨
-                                  </p>
-                                </div>
-                              </div>
+                          <div className='space-y-4'>
+                            <div
+                              className={`rounded-2xl border p-3.5 sm:p-4 flex flex-col justify-between gap-3 shadow-sm ${trackerTheme.innerCard}`}
+                            >
                               {deliverySyncError && (
-                                <button
-                                  type='button'
-                                  onClick={() => {
-                                    playPopSound();
-                                    setDeliveryRetryTick((n) => n + 1);
-                                    setMatchRetryTick((n) => n + 1);
-                                  }}
-                                  className={`min-h-[34px] px-3 py-1 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${trackerTheme.retryBtn}`}
+                                <div
+                                  className={`rounded-xl border px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2 ${trackerTheme.errorBox}`}
                                 >
-                                  <RefreshCw className='w-3.5 h-3.5' />
-                                  Retry
-                                </button>
+                                  <span className='inline-flex items-center gap-2 min-w-0'>
+                                    <AlertCircle
+                                      className={`w-4 h-4 shrink-0 ${trackerTheme.errorIcon}`}
+                                    />
+                                    <span>{deliverySyncError}</span>
+                                  </span>
+                                  <button
+                                    type='button'
+                                    onClick={() => {
+                                      playPopSound();
+                                      setDeliveryRetryTick((n) => n + 1);
+                                      setMatchRetryTick((n) => n + 1);
+                                    }}
+                                    className={`min-h-[30px] px-2.5 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors ${trackerTheme.retryBtn}`}
+                                  >
+                                    <RefreshCw className='w-3 h-3' />
+                                    Retry
+                                  </button>
+                                </div>
                               )}
+
+                              <div className='space-y-1.5'>
+                                <div className='flex items-center justify-between gap-2'>
+                                  <span
+                                    className={`text-[11px] font-bold uppercase tracking-wider ${trackerTheme.incomingLabel}`}
+                                  >
+                                    Incoming Surprise
+                                  </span>
+                                  {incomingAck?.status === "received" ? (
+                                    <span
+                                      className={`inline-flex items-center gap-1 text-[11px] font-bold ${trackerTheme.receivedBadge}`}
+                                    >
+                                      <CheckCircle2 className='w-3.5 h-3.5' />
+                                      Received
+                                    </span>
+                                  ) : incomingAck?.status === "problem" ? (
+                                    <span
+                                      className={`inline-flex items-center gap-1 text-[11px] font-bold ${trackerTheme.problemBadge}`}
+                                    >
+                                      <AlertCircle className='w-3.5 h-3.5' />
+                                      Issue Reported
+                                    </span>
+                                  ) : (
+                                    <span
+                                      className={`text-[11px] font-mono-tabular font-semibold ${trackerTheme.stepCount}`}
+                                    >
+                                      {waitingIncoming
+                                        ? "..."
+                                        : `${stageIdx + 1}/${DELIVERY_STAGES.length}`}
+                                    </span>
+                                  )}
+                                </div>
+                                <p
+                                  className={`font-display text-base font-bold ${trackerTheme.title}`}
+                                >
+                                  {waitingIncoming
+                                    ? incomingSyncError || channelSyncError
+                                      ? "Delivery status unavailable"
+                                      : "Syncing sleigh channel..."
+                                    : `${stageInfo.emoji} ${stageInfo.label}`}
+                                </p>
+                                <div
+                                  className={`h-1.5 rounded-full overflow-hidden ${trackerTheme.trackBg}`}
+                                >
+                                  <div
+                                    className={`h-full rounded-full bg-gradient-to-r ${trackerTheme.incomingBar} transition-all duration-500`}
+                                    style={{
+                                      width: waitingIncoming ? "0%" : `${pct}%`,
+                                    }}
+                                  />
+                                </div>
+                                {incomingDelivery?.sharedNote ? (
+                                  <SantaDeliveryNote
+                                    theme={theme}
+                                    note={incomingDelivery.sharedNote}
+                                  />
+                                ) : (
+                                  <p
+                                    className={`text-[11px] line-clamp-1 ${trackerTheme.noteText}`}
+                                  >
+                                    {stageInfo.recipientMessage}
+                                  </p>
+                                )}
+                              </div>
+
+                              <button
+                                type='button'
+                                disabled={waitingIncoming}
+                                onClick={() => {
+                                  playPopSound();
+                                  jumpToWorkshopFeature("delivery-incoming");
+                                }}
+                                className={`w-full min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${trackerTheme.primaryCta}`}
+                              >
+                                <PackageCheck className='w-3.5 h-3.5' />
+                                Track &amp; Confirm Gift →
+                              </button>
                             </div>
 
-                            {deliverySyncError && (
-                              <div
-                                className={`rounded-xl border px-3 py-2 text-xs flex items-center gap-2 ${trackerTheme.errorBox}`}
-                              >
-                                <AlertCircle
-                                  className={`w-4 h-4 shrink-0 ${trackerTheme.errorIcon}`}
-                                />
-                                <span>{deliverySyncError}</span>
-                              </div>
-                            )}
-
-                            <div className='grid grid-cols-1 sm:grid-cols-2 gap-3'>
-                              {/* Incoming Gift Status Card */}
-                              {(() => {
-                                const waitingIncoming =
-                                  !incomingDelivery ||
-                                  incomingDelivery.assignmentId !==
-                                    incomingAssignmentId ||
-                                  incomingDelivery.eventId !== event.id;
-                                const stageInfo = getDeliveryStageInfo(
-                                  incomingAck?.status === "received" ? "delivered" : incomingDelivery?.stage || "preparing",
-                                );
-                                const stageIdx = Math.max(
-                                  0,
-                                  DELIVERY_STAGES.findIndex(
-                                    (s) => s.id === stageInfo.id,
-                                  ),
-                                );
-                                const pct =
-                                  DELIVERY_STAGES.length > 1
-                                    ? ((stageIdx + 1) /
-                                        DELIVERY_STAGES.length) *
-                                      100
-                                    : 100;
-                                return (
-                                  <div
-                                    className={`rounded-2xl border p-3.5 flex flex-col justify-between gap-3 shadow-sm ${trackerTheme.innerCard}`}
-                                  >
-                                    <div className='space-y-1.5'>
-                                      <div className='flex items-center justify-between gap-2'>
-                                        <span
-                                          className={`text-[11px] font-bold uppercase tracking-wider ${trackerTheme.incomingLabel}`}
-                                        >
-                                          Incoming Surprise
-                                        </span>
-                                        {incomingAck?.status === "received" ? (
-                                          <span
-                                            className={`inline-flex items-center gap-1 text-[11px] font-bold ${trackerTheme.receivedBadge}`}
-                                          >
-                                            <CheckCircle2 className='w-3.5 h-3.5' />
-                                            Received
-                                          </span>
-                                        ) : incomingAck?.status ===
-                                          "problem" ? (
-                                          <span
-                                            className={`inline-flex items-center gap-1 text-[11px] font-bold ${trackerTheme.problemBadge}`}
-                                          >
-                                            <AlertCircle className='w-3.5 h-3.5' />
-                                            Issue Reported
-                                          </span>
-                                        ) : (
-                                          <span
-                                            className={`text-[11px] font-mono-tabular font-semibold ${trackerTheme.stepCount}`}
-                                          >
-                                            {waitingIncoming
-                                              ? "..."
-                                              : `${stageIdx + 1}/${DELIVERY_STAGES.length}`}
-                                          </span>
-                                        )}
-                                      </div>
-                                      <p
-                                        className={`font-display text-base font-bold ${trackerTheme.title}`}
-                                      >
-                                        {waitingIncoming
-                                          ? incomingSyncError ||
-                                            channelSyncError
-                                            ? "Delivery status unavailable"
-                                            : "Syncing sleigh channel..."
-                                          : `${stageInfo.emoji} ${stageInfo.label}`}
-                                      </p>
-                                      <div
-                                        className={`h-1.5 rounded-full overflow-hidden ${trackerTheme.trackBg}`}
-                                      >
-                                        <div
-                                          className={`h-full rounded-full bg-gradient-to-r ${trackerTheme.incomingBar} transition-all duration-500`}
-                                          style={{
-                                            width: waitingIncoming
-                                              ? "0%"
-                                              : `${pct}%`,
-                                          }}
-                                        />
-                                      </div>
-                                      {incomingDelivery?.sharedNote ? (
-                                        <SantaDeliveryNote
-                                          theme={theme}
-                                          note={incomingDelivery.sharedNote}
-                                        />
-                                      ) : (
-                                        <p
-                                          className={`text-[11px] line-clamp-1 ${trackerTheme.noteText}`}
-                                        >
-                                          {stageInfo.recipientMessage}
-                                        </p>
-                                      )}
-                                    </div>
-
-                                    <button
-                                      type='button'
-                                      disabled={waitingIncoming}
-                                      onClick={() => {
-                                        playPopSound();
-                                        jumpToWorkshopFeature(
-                                          "delivery-incoming",
-                                        );
-                                      }}
-                                      className={`w-full min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${trackerTheme.primaryCta}`}
-                                    >
-                                      <PackageCheck className='w-3.5 h-3.5' />
-                                      Track &amp; Confirm Gift →
-                                    </button>
-                                  </div>
-                                );
-                              })()}
-
-                              {/* Outgoing Gift Status Card (Sender Mission) */}
-                              {(() => {
-                                const senderReady =
-                                  !liveMatchedMode ||
-                                  (gifteeTimer.expired && Boolean(gifteeMatch));
-                                const waitingOutgoing =
-                                  !outgoingDelivery ||
-                                  outgoingDelivery.assignmentId !==
-                                    outgoingAssignmentId ||
-                                  outgoingDelivery.eventId !== event.id;
-                                const stageInfo = getDeliveryStageInfo(
-                                  outgoingDelivery?.stage || "preparing",
-                                );
-                                const stageIdx = Math.max(
-                                  0,
-                                  DELIVERY_STAGES.findIndex(
-                                    (s) => s.id === stageInfo.id,
-                                  ),
-                                );
-                                const pct =
-                                  DELIVERY_STAGES.length > 1
-                                    ? ((stageIdx + 1) /
-                                        DELIVERY_STAGES.length) *
-                                      100
-                                    : 100;
-                                return (
-                                  <div
-                                    className={`rounded-2xl border p-3.5 flex flex-col justify-between gap-3 shadow-sm ${trackerTheme.innerCard}`}
-                                  >
-                                    <div className='space-y-1.5'>
-                                      <div className='flex items-center justify-between gap-2'>
-                                        <span
-                                          className={`text-[11px] font-bold uppercase tracking-wider ${trackerTheme.outgoingLabel}`}
-                                        >
-                                          Outgoing Gift Mission
-                                        </span>
-                                        <span
-                                          className={`text-[11px] font-mono-tabular font-semibold ${trackerTheme.stepCount}`}
-                                        >
-                                          {senderReady
-                                            ? waitingOutgoing
-                                              ? "..."
-                                              : `${stageIdx + 1}/${DELIVERY_STAGES.length}`
-                                            : "Locked"}
-                                        </span>
-                                      </div>
-                                      <p
-                                        className={`font-display text-base font-bold truncate ${trackerTheme.title}`}
-                                      >
-                                        {senderReady
-                                          ? waitingOutgoing
-                                            ? outgoingSyncError
-                                              ? "Delivery status unavailable"
-                                              : "Syncing sleigh channel..."
-                                            : `${stageInfo.emoji} ${stageInfo.label}`
-                                          : "🔒 Unlocks After Giftee Reveal"}
-                                      </p>
-                                      <div
-                                        className={`h-1.5 rounded-full overflow-hidden ${trackerTheme.trackBg}`}
-                                      >
-                                        <div
-                                          className={`h-full rounded-full bg-gradient-to-r ${trackerTheme.outgoingBar} transition-all duration-500`}
-                                          style={{
-                                            width:
-                                              senderReady && !waitingOutgoing
-                                                ? `${pct}%`
-                                                : "0%",
-                                          }}
-                                        />
-                                      </div>
-                                      <p
-                                        className={`text-[11px] truncate ${trackerTheme.noteText}`}
-                                      >
-                                        {senderReady
-                                          ? `Sending to ${activeGiftee?.recipientName || "Your Giftee"}`
-                                          : "Update checkpoints once your giftee is revealed"}
-                                      </p>
-                                    </div>
-
-                                    <button
-                                      type='button'
-                                      disabled={!senderReady || waitingOutgoing}
-                                      onClick={() => {
-                                        playPopSound();
-                                        jumpToWorkshopFeature(
-                                          "delivery-outgoing",
-                                        );
-                                      }}
-                                      className={`w-full min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors disabled:opacity-45 disabled:cursor-not-allowed ${trackerTheme.secondaryCta}`}
-                                    >
-                                      <Truck className='w-3.5 h-3.5' />
-                                      Update Sleigh Status →
-                                    </button>
-                                  </div>
-                                );
-                              })()}
+                            {/* Outgoing Gift Mission compact floating-style card for mobile & tablet (wide screens float on left backdrop) */}
+                            <div className='xl:hidden'>
+                              <FloatingOutgoingMissionWidget
+                                theme={theme}
+                                senderReady={senderReadyForMission}
+                                waitingOutgoing={waitingOutgoingMission}
+                                hasSyncError={Boolean(outgoingSyncError)}
+                                stageLabel={outgoingStageInfo.label}
+                                stageEmoji={outgoingStageInfo.emoji}
+                                stepText={outgoingStepText}
+                                progressPct={outgoingProgressPct}
+                                recipientLabel={
+                                  activeGiftee?.recipientName || "Your Giftee"
+                                }
+                                onUpdateStatus={() =>
+                                  jumpToWorkshopFeature("delivery-outgoing")
+                                }
+                                variant='compact'
+                                reducedMotion={reducedMotion}
+                              />
                             </div>
                           </div>
                         );
