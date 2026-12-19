@@ -1,4 +1,5 @@
 import React, {lazy, Suspense, useEffect, useMemo, useState} from "react";
+import {createPortal} from "react-dom";
 import {motion} from "motion/react";
 import {
   AlertCircle,
@@ -43,7 +44,9 @@ import {
   subscribeToDeliveryAcknowledgment,
   subscribeToDeliveryProgress,
   subscribeToIncomingAssignment,
+  subscribeToMailboxMeta,
 } from "../../services/workshopService";
+import {FloatingMailboxWidgets} from "../../components/workshop/FloatingMailboxWidgets";
 import {WORKSHOP_DATA_RESET_EVENT} from "../../services/adminTestingResetService";
 import {SantaDeliveryNote} from "../../components/themes/SantaDeliveryNote";
 import {MatchingWaitingView} from "../../components/themes/MatchingWaitingView";
@@ -562,6 +565,37 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> =
         return `preview_out_${participant.id.slice(0, 12)}`;
       }, [gifteeMatch?.outgoingAssignmentId, liveMatchedMode, participant.id]);
 
+      const [incomingMailboxUnread, setIncomingMailboxUnread] = useState(0);
+      const [outgoingMailboxUnread, setOutgoingMailboxUnread] = useState(0);
+
+      useEffect(() => {
+        if (!event.mailboxEnabled || !incomingAssignmentId) {
+          setIncomingMailboxUnread(0);
+          return;
+        }
+        return subscribeToMailboxMeta(
+          incomingAssignmentId,
+          liveMatchedMode,
+          (meta) => {
+            setIncomingMailboxUnread(meta ? meta.unreadForRecipient : 0);
+          },
+        );
+      }, [event.mailboxEnabled, incomingAssignmentId, liveMatchedMode]);
+
+      useEffect(() => {
+        if (!event.mailboxEnabled || !outgoingAssignmentId) {
+          setOutgoingMailboxUnread(0);
+          return;
+        }
+        return subscribeToMailboxMeta(
+          outgoingAssignmentId,
+          liveMatchedMode,
+          (meta) => {
+            setOutgoingMailboxUnread(meta ? meta.unreadForSanta : 0);
+          },
+        );
+      }, [event.mailboxEnabled, outgoingAssignmentId, liveMatchedMode]);
+
       // Real-time subscription to incoming gift delivery progress & receipt confirmation
       useEffect(() => {
         setIncomingDelivery(null);
@@ -720,8 +754,42 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> =
             ? "celebrating"
             : "checklist";
 
+      const senderMailboxUnlocked =
+        !liveMatchedMode ||
+        ((showingGifteeReveal ||
+          showingSantaIdentityCountdown ||
+          showingSantaIdentityReveal) &&
+          Boolean(activeGiftee));
+      const incomingMailboxUnlocked =
+        !liveMatchedMode || Boolean(incomingAssignment);
+
+      const floatingBackdropWidgets =
+        event.mailboxEnabled && typeof document !== "undefined"
+          ? createPortal(
+              <div className='hidden xl:flex fixed right-4 2xl:right-10 top-1/2 -translate-y-1/2 z-20 pointer-events-auto'>
+                <FloatingMailboxWidgets
+                  theme={theme}
+                  incomingUnread={incomingMailboxUnread}
+                  outgoingUnread={outgoingMailboxUnread}
+                  incomingLocked={!incomingMailboxUnlocked}
+                  outgoingLocked={!senderMailboxUnlocked}
+                  onOpenIncoming={() =>
+                    jumpToWorkshopFeature("mailbox-incoming")
+                  }
+                  onOpenOutgoing={() =>
+                    jumpToWorkshopFeature("mailbox-outgoing")
+                  }
+                  variant='floating'
+                  reducedMotion={reducedMotion}
+                />
+              </div>,
+              document.body,
+            )
+          : null;
+
       return (
         <>
+          {floatingBackdropWidgets}
           {showJoinConfetti && (
             <Suspense fallback={null}>
               <JoinConfettiCanvas
@@ -829,6 +897,27 @@ export const CountdownAndRevealHub: React.FC<CountdownAndRevealHubProps> =
                           void onOpenGoldenSecretEnvelope?.();
                         }}
                       />
+                    )}
+
+                    {/* Separate Mailbox Notification Widgets for mobile & tablet viewports (wide screens float over right backdrop) */}
+                    {event.mailboxEnabled && (
+                      <div className='xl:hidden'>
+                        <FloatingMailboxWidgets
+                          theme={theme}
+                          incomingUnread={incomingMailboxUnread}
+                          outgoingUnread={outgoingMailboxUnread}
+                          incomingLocked={!incomingMailboxUnlocked}
+                          outgoingLocked={!senderMailboxUnlocked}
+                          onOpenIncoming={() =>
+                            jumpToWorkshopFeature("mailbox-incoming")
+                          }
+                          onOpenOutgoing={() =>
+                            jumpToWorkshopFeature("mailbox-outgoing")
+                          }
+                          variant='compact'
+                          reducedMotion={reducedMotion}
+                        />
+                      </div>
                     )}
 
                     {/* Feature 9: Gift Budget Guide Banner (desktop Home; surfaced in 'Me' tab on mobile) */}

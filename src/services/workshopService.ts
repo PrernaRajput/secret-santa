@@ -431,6 +431,109 @@ export function subscribeToAnonymousConversation(
   };
 }
 
+type SandboxMailboxReadState = {
+  santa?: number;
+  recipient?: number;
+};
+
+function computeSandboxMailboxMeta(assignmentId: string): AnonymousConversationMeta {
+  const stored = sandboxRead<AnonymousMessage[]>(`mailbox_${assignmentId}`, []);
+  const readState = sandboxRead<SandboxMailboxReadState>(
+    `mailbox_read_${assignmentId}`,
+    {},
+  );
+  const santaReadAt = Number(readState.santa || 0);
+  const recipientReadAt = Number(readState.recipient || 0);
+
+  let unreadForSanta = 0;
+  let unreadForRecipient = 0;
+  let lastMessageAt: Date | null = null;
+  let lastSenderRole: MailboxRole | null = null;
+
+  for (const m of stored) {
+    const dt = toDateSafe(m.createdAt);
+    const ms = dt.getTime();
+    if (!lastMessageAt || ms >= lastMessageAt.getTime()) {
+      lastMessageAt = dt;
+      lastSenderRole = m.senderRole === "santa" ? "santa" : "recipient";
+    }
+    if (m.senderRole === "recipient" && ms > santaReadAt) {
+      unreadForSanta += 1;
+    } else if (m.senderRole === "santa" && ms > recipientReadAt) {
+      unreadForRecipient += 1;
+    }
+  }
+
+  return {
+    assignmentId,
+    eventId: "preview",
+    messageCount: stored.length,
+    unreadForSanta,
+    unreadForRecipient,
+    lastMessageAt,
+    lastSenderRole,
+  };
+}
+
+/**
+ * Lightweight metadata-only subscription for floating mailbox notification badges.
+ * In live mode reads ONLY the single conversation metadata doc (never the full message list).
+ */
+export function subscribeToMailboxMeta(
+  assignmentId: string,
+  liveMode: boolean,
+  onMeta: (meta: AnonymousConversationMeta | null) => void,
+): () => void {
+  if (!assignmentId) {
+    onMeta(null);
+    return () => undefined;
+  }
+
+  if (!liveMode) {
+    const emit = () => onMeta(computeSandboxMailboxMeta(assignmentId));
+    emit();
+    const handler = (ev: Event) => {
+      const detail = (ev as CustomEvent<{assignmentId?: string}>).detail;
+      if (!detail?.assignmentId || detail.assignmentId === assignmentId) {
+        emit();
+      }
+    };
+    window.addEventListener(SANDBOX_MAILBOX_EVENT, handler);
+    return () => window.removeEventListener(SANDBOX_MAILBOX_EVENT, handler);
+  }
+
+  if (!/^[a-f0-9]{64}$/.test(assignmentId)) {
+    onMeta(null);
+    return () => undefined;
+  }
+
+  return onSnapshot(
+    doc(db, "anonymousConversations", assignmentId),
+    (snap) => {
+      if (!snap.exists()) {
+        onMeta(null);
+        return;
+      }
+      const d = snap.data();
+      onMeta({
+        assignmentId: snap.id,
+        eventId: String(d.eventId || ""),
+        messageCount: Number(d.messageCount || 0),
+        unreadForSanta: Number(d.unreadForSanta || 0),
+        unreadForRecipient: Number(d.unreadForRecipient || 0),
+        lastMessageAt: d.lastMessageAt ? toDateSafe(d.lastMessageAt) : null,
+        lastSenderRole:
+          d.lastSenderRole === "santa" || d.lastSenderRole === "recipient"
+            ? d.lastSenderRole
+            : null,
+      });
+    },
+    () => {
+      onMeta(null);
+    },
+  );
+}
+
 export async function sendAnonymousMessage(params: {
   event: SecretSantaEvent;
   assignmentId: string;
@@ -569,7 +672,26 @@ export async function markMailboxRead(
   readerRole: MailboxRole,
   liveMode: boolean,
 ): Promise<void> {
-  if (!liveMode || !/^[a-f0-9]{64}$/.test(assignmentId)) return;
+  if (!liveMode || !/^[a-f0-9]{64}$/.test(assignmentId)) {
+    if (!liveMode && assignmentId) {
+      const stored = sandboxRead<AnonymousMessage[]>(`mailbox_${assignmentId}`, []);
+      const maxMsgMs = stored.reduce(
+        (max, m) => Math.max(max, toDateSafe(m.createdAt).getTime()),
+        0,
+      );
+      const readState = sandboxRead<SandboxMailboxReadState>(
+        `mailbox_read_${assignmentId}`,
+        {},
+      );
+      const nextRead = Math.max(Date.now(), maxMsgMs);
+      sandboxWrite(`mailbox_read_${assignmentId}`, {
+        ...readState,
+        [readerRole]: nextRead,
+      });
+      notifySandboxMailboxSync(assignmentId);
+    }
+    return;
+  }
   try {
     const convRef = doc(db, "anonymousConversations", assignmentId);
     const snap = await getDoc(convRef);

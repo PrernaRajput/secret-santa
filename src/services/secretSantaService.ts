@@ -278,18 +278,41 @@ export async function saveAdminEventConfig(
       throw new Error(`${label} must be later than ${schedule[i - 1][0]}.`);
     }
   }
+  const cleanName = config.name.trim().slice(0, 120);
+  if (cleanName.length < 2) {
+    throw new Error('Event name must be at least 2 characters long.');
+  }
+  const cleanTimezone = (config.timezone.trim() || 'Asia/Kolkata').slice(0, 64);
+  if (cleanTimezone.length < 2) {
+    throw new Error('Please enter a valid timezone (e.g. Asia/Kolkata).');
+  }
   const eventId = config.eventId || DEFAULT_EVENT_ID;
   const path = `events/${eventId}`;
   const defaults = buildDefaultEventTemplate();
-  const cleanBudget: GiftBudgetConfig = mapBudget(config.budget, defaults.budget);
-  const adventStart = config.adventStartAt || defaults.adventStartAt;
-  const adventEnd =
-    config.adventEndAt || new Date(adventStart.getTime() + 1000 * 60 * 60 * 24 * 25);
-  const mailboxOpen = config.mailboxOpenAt || defaults.mailboxOpenAt;
-  const mailboxClose =
-    config.mailboxCloseAt ||
-    new Date(config.santaIdentityRevealAt.getTime() + 1000 * 60 * 60 * 24 * 7);
-  const prefsCutoff = config.giftPreferencesCutoffAt || config.gifteeRevealAt;
+  const rawBudget: GiftBudgetConfig = mapBudget(config.budget, defaults.budget);
+  const clampedMin = Math.min(1000000, Math.max(0, rawBudget.minAmount));
+  const clampedMax = Math.min(1000000, Math.max(clampedMin, rawBudget.maxAmount));
+  if (rawBudget.mode === 'range' && !(clampedMax > clampedMin)) {
+    throw new Error('Max Amount must be greater than Min Amount for a budget range.');
+  }
+  const cleanBudget: GiftBudgetConfig = {
+    ...rawBudget,
+    minAmount: clampedMin,
+    maxAmount: clampedMax,
+  };
+  const validDateOr = (d: Date | undefined, fallback: Date) =>
+    d instanceof Date && Number.isFinite(d.getTime()) ? d : fallback;
+  const adventStart = validDateOr(config.adventStartAt, defaults.adventStartAt);
+  const adventEnd = validDateOr(
+    config.adventEndAt,
+    new Date(adventStart.getTime() + 1000 * 60 * 60 * 24 * 25)
+  );
+  const mailboxOpen = validDateOr(config.mailboxOpenAt, defaults.mailboxOpenAt);
+  const mailboxClose = validDateOr(
+    config.mailboxCloseAt,
+    new Date(config.santaIdentityRevealAt.getTime() + 1000 * 60 * 60 * 24 * 7)
+  );
+  const prefsCutoff = validDateOr(config.giftPreferencesCutoffAt, config.gifteeRevealAt);
 
   const phase2Payload = {
     budget: cleanBudget,
@@ -320,8 +343,8 @@ export async function saveAdminEventConfig(
     const existingSnap = await getDoc(ref);
     if (!existingSnap.exists()) {
       await setDoc(ref, {
-        name: config.name.trim().slice(0, 120),
-        timezone: config.timezone.trim().slice(0, 64),
+        name: cleanName,
+        timezone: cleanTimezone,
         registrationOpen: config.registrationOpen,
         registrationDeadline: Timestamp.fromDate(config.registrationDeadline),
         gifteeRevealAt: Timestamp.fromDate(config.gifteeRevealAt),
@@ -337,8 +360,8 @@ export async function saveAdminEventConfig(
       });
     } else {
       await updateDoc(ref, {
-        name: config.name.trim().slice(0, 120),
-        timezone: config.timezone.trim().slice(0, 64),
+        name: cleanName,
+        timezone: cleanTimezone,
         registrationOpen: config.registrationOpen,
         registrationDeadline: Timestamp.fromDate(config.registrationDeadline),
         gifteeRevealAt: Timestamp.fromDate(config.gifteeRevealAt),

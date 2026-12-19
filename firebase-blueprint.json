@@ -45,6 +45,7 @@
         "deliveryTrackingEnabled": { "type": "boolean" },
         "allowSharedTrackingLink": { "type": "boolean" },
         "thankYouEnabled": { "type": "boolean" },
+        "avatarSelectionEnabled": { "type": "boolean" },
         "snowGlobeRevealEnabled": { "type": "boolean" },
         "giftPreferencesCutoffAt": { "type": "string", "format": "date-time" },
         "createdAt": { "type": "string", "format": "date-time" },

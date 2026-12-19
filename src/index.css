@@ -2,6 +2,7 @@
 
 @theme {
   --font-display: 'Fredoka', ui-rounded, system-ui, sans-serif;
+  --font-letter: 'Kalam', 'Fredoka', ui-rounded, cursive;
   --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 }
